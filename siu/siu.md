@@ -207,7 +207,7 @@ do, and says which (`info string mode <mode>`) before its first result.
 | `depth <n>` | sim, endgame, peg | Plies: sim look-ahead, endgame search depth, the depth of a pre-endgame's endgames |
 | `iterations <n>` | sim | Sim iterations |
 | `candidates <n>` | sim | How many of the engine's own candidates to sim |
-| `top <n>` | gen, sim, infer, endgame, peg | Report the best n moves, or the n likeliest leaves (defaults: 1 for gen and endgame, all for sim and peg, the engine's choice for infer) |
+| `top <n>` | gen, sim, infer, endgame, peg | Report the best n moves, or the n likeliest leaves (defaults: 1 for gen and endgame, all for sim and peg, the engine's choice for infer); moves given with `also` are reported besides |
 | `movetime <ms>` | all | Search at most this many ms |
 | `stopcondition <pct>` | sim | Stop when the leader is this % certain (e.g. `95`, `99`, `99.9`) |
 | `firstwin` | endgame, peg | Return as soon as any win is found |
@@ -280,14 +280,17 @@ info sim status <reason> iters <n>
 
 - A set of `info sim move` lines, the best `top` candidates (default all)
   best first, comes with each progress line as the estimates converge; the
-  set after the status line, before `bestmove`, is final. Candidates a
-  best-arm sim stopped simming rank last, so a small `top` follows the
-  contenders.
+  set after the status line, before `bestmove`, is final. A best-arm sim
+  spends its rollouts on its leaders, so a small `top` follows the
+  contenders. Moves given with `also` come in every set, wherever they
+  rank.
 - `score` is the move's points, `leave` what it keeps (`-` for nothing),
   so that a front end needs no board of its own to show them.
 - `wp` is win % (0-100), `eq` equity; `wpse` and `eqse` are their standard
   errors. `iters` counts the candidate's rollouts.
-- `pruned 1`: best-arm identification stopped simming this candidate.
+- `pruned 1`: a stopping rule that drops plays (Macondo's classic rule,
+  say) stopped simming this candidate. Best-arm identification drops none;
+  it gives the others fewer rollouts.
 - Per ply k of the rollouts (1 = the opponent's reply): the mean score made,
   its standard deviation, and the % of bingos.
 - The final set is preceded by a status line giving why the sim stopped:
