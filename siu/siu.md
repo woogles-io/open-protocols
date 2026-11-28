@@ -132,7 +132,7 @@ behaviour:
 | `stream` | Sends `info` during a search |
 | `stop` | Honours `stop` mid-search |
 | `seed` | `go ... seed <n>` makes searches reproducible (section 6) |
-| `multipv` | Reports several moves where a mode has a best one (section 6) |
+| `top` | Reports the best several moves (or leaves) where a mode has a best one (section 6) |
 | `results` | Answers `result` queries after a search (section 8) |
 | `remoteeval` | May ask the front end to evaluate a neural network (section 9) |
 
@@ -207,7 +207,7 @@ do, and says which (`info string mode <mode>`) before its first result.
 | `depth <n>` | sim, endgame, peg | Plies: sim look-ahead, endgame search depth, the depth of a pre-endgame's endgames |
 | `iterations <n>` | sim | Sim iterations |
 | `candidates <n>` | sim | How many of the engine's own candidates to sim |
-| `multipv <n>` | gen, infer, endgame, peg | Report the best n moves, or the n likeliest leaves (defaults: 1 for gen and endgame, all for peg, the engine's choice for infer) |
+| `top <n>` | gen, infer, endgame, peg | Report the best n moves, or the n likeliest leaves (defaults: 1 for gen and endgame, all for peg, the engine's choice for infer) |
 | `movetime <ms>` | all | Search at most this many ms |
 | `stopcondition <pct>` | sim | Stop when the leader is this % certain (e.g. `95`, `99`, `99.9`) |
 | `firstwin` | endgame, peg | Return as soon as any win is found |
@@ -263,7 +263,7 @@ use them, as often as the engine likes (about once a second).
 info gen move <m> score <n> eq <x> leave <tiles>
 ```
 
-One line per move, best first, `multipv` of them. An empty leave is `-`.
+One line per move, best first, `top` of them. An empty leave is `-`.
 
 ### sim
 
@@ -292,7 +292,7 @@ info infer summary leaves <n> [<key> <value> ...]
 ```
 
 The leaves the opponent may have kept after their last move with their
-probabilities, most likely first, `multipv` of them: there can be over a
+probabilities, most likely first, `top` of them: there can be over a
 hundred thousand. The summary counts them all and may say how the read was
 made (Macondo: `tau`, `sims`). A read stopped short gives no leaves, only
 `info infer status <stopped|movetime>`, before `bestmove none`.
@@ -311,14 +311,14 @@ info endgame depth <d> move <m> spread <n> exact <0|1> nodes <n> time <ms> pv <m
 - In `pv`, a `|` separates the moves the search looked at from the
   engine's estimate of how the game finishes.
 - After each depth, the best move's line, as the search deepens.
-- With `multipv` above 1 or `alsosearchmoves`, the final lines also give
-  each move reported, numbered, before `bestmove`: the best `multipv`
+- With `top` above 1 or `alsosearchmoves`, the final lines also give
+  each move reported, ranked, before `bestmove`: the best `top`
   moves, best first (the second is the best move once the first is left
   out, and so on), then each move of `alsosearchmoves` not among them.
   Their values are exact as the best's is.
 
 ```
-info endgame multipv <k> depth <d> move <m> spread <n> exact <0|1> nodes <n> time <ms> pv <m> ...
+info endgame rank <k> depth <d> move <m> spread <n> exact <0|1> nodes <n> time <ms> pv <m> ...
 ```
 
 ### peg
@@ -570,14 +570,15 @@ own.
 - The opponent's rack field is the tiles known to be on it, used in every
   mode (CGP's recommendation, now a rule).
 - Inference may read the last move from the CGP's `-lm` instead of `moves`.
-- Handshake: `id protocol`, and the capabilities `seed`, `multipv`,
+- Handshake: `id protocol`, and the capabilities `seed`, `top`,
   `results`, `remoteeval`.
-- `go`: `seed`, `candidates`, `multipv`; `stopcondition` takes any %; a
-  refused `go` gets no `bestmove`; `busy` while searching; unknown
-  parameters refuse the `go`; `go auto` says which mode it chose.
+- `go`: `seed`, `candidates`, `top` (UCI's MultiPV, named for what it
+  counts in every mode: moves, or an inference's leaves); `stopcondition`
+  takes any %; a refused `go` gets no `bestmove`; `busy` while searching;
+  unknown parameters refuse the `go`; `go auto` says which mode it chose.
 - Sim: `pruned`, per-ply stats, a status line with the reason it stopped.
 - Infer: a summary line.
-- Endgame: `exact`, `nodes`, `time`, the `|` in `pv`, `multipv` and
+- Endgame: `exact`, `nodes`, `time`, the `|` in `pv`, ranked `top` and
   `alsosearchmoves` lines.
 - Pre-endgame: any number of tiles in the bag; counts of orderings instead
   of the draws, a status line, `cut`, progress, eventualities.

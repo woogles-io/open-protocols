@@ -18,7 +18,7 @@ MODES = ("gen", "sim", "infer", "endgame", "peg", "auto")
 FAKE_MOVES = ("8D.ZA", "8H.QI", "ex.ABC", "pass")
 # The go parameters of spec section 6: those that take a value, those that
 # don't, and those followed by a list of moves.
-VALUED = {"depth", "iterations", "candidates", "multipv", "movetime", "stopcondition", "seed", "threads"}
+VALUED = {"depth", "iterations", "candidates", "top", "movetime", "stopcondition", "seed", "threads"}
 FLAGS = {"firstwin", "useinference", "infinite"}
 MOVE_LISTS = {"searchmoves", "alsosearchmoves"}
 

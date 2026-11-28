@@ -53,5 +53,5 @@ need substitute positions.
 - **Known answers.** Exact endgame results and pre-endgame outcomes, once
   verified independently by at least two engines.
 - `ignored <param>` notices, `searchmoves` / `alsosearchmoves`,
-  `useinference`, `multipv`, `seed`, `result` queries, and the error codes
+  `useinference`, `top`, `seed`, `result` queries, and the error codes
   beyond `no-position`, `bad-go` and `busy`.
