@@ -10,7 +10,7 @@ in the spirit of chess's UCI: write the UI once, plug in any engine.
 SIU is a fresh start on [UCGI](../ucgi/ucgi.md) and uses this repo's other
 formats: [CGP](../cgp) for positions and [CGH](../cgh) for games.
 
-- [`siu.md`](siu.md) - the protocol (draft 0.2)
+- [`siu.md`](siu.md) - the protocol (draft 0.3)
 - [`conformance/`](conformance) - a harness that checks any engine against
   the spec, with test positions and a mock engine
 

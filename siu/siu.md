@@ -1,4 +1,4 @@
-# SIU protocol - draft 0.2
+# SIU protocol - draft 0.3
 
 SIU lets a front end drive any crossword-game analysis engine over a
 line-based text protocol. SIU is not an acronym; it is just SIU.
@@ -12,7 +12,11 @@ itself a close translation of chess's UCI. A Macondo implementation was
 started on its `ucgi` branch (2024, unmerged) and MAGPIE adopted UCGI's move
 notation, but the two engines have since diverged. SIU keeps what UCGI got
 right, drops what only made sense for chess, and adds what crossword-game analysis
-needs. Section 13 lists every difference.
+needs. Section 15 lists every difference.
+
+Draft 0.3 adds what a complete engine turned out to need: Macondo's Zig
+engine implements every mode, and its sims, endgames and pre-endgames
+report more than draft 0.2 had room for (section 16).
 
 SIU is the engine-protocol member of a family of open formats:
 
@@ -27,14 +31,20 @@ SIU is the engine-protocol member of a family of open formats:
 - The front end starts the engine as a child process and talks over
   stdin/stdout. Other transports carry the same lines unchanged: `postMessage`
   to a WASM engine in a web worker, or a WebSocket through the local bridge
-  (section 11).
+  (section 13). The engine writes nothing but protocol lines to stdout; logs
+  go to stderr.
 - One command per line, UTF-8, terminated by `\n` (engines also accept
   `\r\n`). Arbitrary whitespace between tokens is allowed.
 - The engine must read input at all times, including while searching.
 - **Forced mode:** the engine never searches without a `go`, and every `go`
   follows a `position`.
-- Unknown tokens are ignored and the rest of the line parsed. A command that
-  is not expected (e.g. `stop` while idle) is ignored.
+- An unknown command gets an `unknown-command` error (section 7) and is
+  otherwise ignored. A command that is not expected (e.g. `stop` while idle)
+  is ignored silently.
+- Everything a front end needs goes over the protocol, never through files,
+  so an engine can run in a browser or on another machine. A WASM engine
+  reads its data files (lexica, leave files) through its host, under the
+  names it would read below `DataPath`; the protocol does not carry them.
 
 ## 2. Formats
 
@@ -43,10 +53,19 @@ SIU is the engine-protocol member of a family of open formats:
 Positions are CGP strings as specified in
 [`cgp/` in this repo](../cgp).
 SIU references CGP and never redefines it. The four core fields (board,
-racks, scores, consecutive zero-score turns) are required; opcodes such as
-`lex` are optional, and when an opcode conflicts with a `setoption`, the
-opcode wins for that position. An empty rack field means unknown; a partially
-known opponent rack goes in the opponent's field.
+racks, scores, consecutive zero-score turns) are required; operations such
+as `-lex` are optional (engines read the dash form and the deprecated
+semicolon form). When an operation conflicts with a `setoption`, the
+operation wins for that position.
+
+Racks: the player on turn's field is what they hold. The opponent's field
+holds the tiles the player on turn knows the opponent holds: empty when
+nothing is known, part of a rack when some tiles are known (from a challenged
+phony, a tracked exchange), all of it when the whole rack is known. Engines
+use those tiles in every mode: a sim deals the opponent the known tiles and
+draws the rest; a pre-endgame solves with them on the opponent's rack. With
+`-oru` the opponent's field is ignored. With the bag empty, the opponent's
+rack is whatever is unseen, written or not.
 
 ### Moves
 
@@ -63,19 +82,24 @@ rack.<tiles>                                         not a move: the on-turn rac
                                                      only as the last token of a moves list
 ```
 
-- **Coordinates are CGP's,** as its `lm` (last move) opcode defines them:
+- **Coordinates are CGP's,** as its `lm` (last move) operation defines them:
   rows are numbered 1-15, columns lettered A-O (Excel-style `AA`, `AB`, ...
   past 26 columns). Row first = horizontal (`8D.DJINN`), column first =
   vertical (`H11.MAZEY`). Engines emit uppercase column letters, as CGP
-  does, and accept either case (MAGPIE emits lowercase today). The same
-  convention is used by GCG and CGH; the UCGI draft's prose, which lettered
-  the rows, is superseded.
-- Tiles played through are written as the actual letter: no `.`, no `(A)`.
+  does, and accept either case. The same convention is used by GCG and CGH;
+  the UCGI draft's prose, which lettered the rows, is superseded.
+- **Tiles are CGP's `lm` notation:** the whole main word, in order. Tiles
+  already on the board are written as the letters they are, in parentheses
+  (consecutive ones may share a pair), so the move says which tiles it
+  places without the board: `8G.S(CAT)TER`, `H1.(Q)I`.
+- Engines also accept through tiles unmarked (`8G.SCATTER`: a letter on a
+  square that already holds it is played through) and written as `.`
+  (`8G.S...TER`), and the exchange prefix `exch.`.
 - Blanks are lowercase. Multi-character tiles are bracketed: `[CH]`.
-- Examples: `8D.DJINN.DIJNNR?`, `J1.sCRIEVE`, `ex.ABC.ABCDEFG`, `ex.4`,
-  `pass`, `phony.H11.MAZEY`.
-- The tile-play and exchange forms are CGP's `lm` notation; SIU adds only
-  the optional rack and challenge fields from UCGI, and `rack.`.
+- Examples: `8D.DJINN.DIJNNR?`, `J1.sCRIEVE`, `8G.S(CAT)TER`, `ex.ABC.ABCDEFG`,
+  `ex.4`, `pass`, `phony.H11.MAZEY`.
+- The tile-play, exchange and phony forms are CGP's `lm` notation; SIU adds
+  only the optional rack and challenge fields from UCGI, and `rack.`.
 
 ### Games: CGH
 
@@ -89,6 +113,7 @@ draft GCG successor in
 > siu
 < id name <engine> <version>
 < id author <names>
+< id protocol siu 0.3
 < capability <cap> [<cap> ...]
 < option name <Name> type <check|spin|combo|button|string> [default <v>] [min <n>] [max <n>] [var <v> ...]
 < ...
@@ -99,9 +124,19 @@ The engine boots fast and does no heavy initialisation before `siuok`; a
 front end may send `quit` right after it, just to learn the engine's options.
 
 Capabilities: `gen`, `sim`, `infer`, `endgame`, `peg`, `auto`. A front end
-must not send a `go` mode the engine did not declare. Two more describe
-behaviour: `stream` (sends `info` during a search) and `stop` (honours `stop`
-mid-search). An engine without them, such as a batch shim, sends only the
+must not send a `go` mode the engine did not declare. More describe
+behaviour:
+
+| Capability | Meaning |
+| --- | --- |
+| `stream` | Sends `info` during a search |
+| `stop` | Honours `stop` mid-search |
+| `seed` | `go ... seed <n>` makes searches reproducible (section 6) |
+| `multipv` | Reports several moves where a mode has a best one (section 6) |
+| `results` | Answers `result` queries after a search (section 8) |
+| `remoteeval` | May ask the front end to evaluate a neural network (section 9) |
+
+An engine without `stream` and `stop`, such as a batch shim, sends only the
 final result.
 
 ## 4. Options
@@ -115,8 +150,9 @@ final result.
 Names and values are case-insensitive and may contain spaces, but not the
 words `name` or `value`. A `button` option takes no value. `setoption` is
 sent only while the engine is idle. `isready` is answered with `readyok` once
-all earlier input is processed, immediately and without stopping when a
-search is running. It is required once before the first `go`.
+all earlier input is processed (loading a lexicon included), immediately and
+without stopping when a search is running. It is required once before the
+first `go`.
 
 ### Reserved options
 
@@ -124,13 +160,14 @@ search is running. It is required once before the first `go`.
 | --- | --- | --- |
 | `DataPath` | string | Directories with lexica, leave files and other strategy data; `;`-separated (from UCGI) |
 | `EndgameHash` | spin | MB for endgame and pre-endgame hash tables; engines start small (from UCGI) |
-| `Lexicon` | string | Short code, e.g. `CSW24` |
-| `LetterDistribution` | string | e.g. `english` |
+| `Lexicon` | string | Short code, e.g. `CSW24`, for positions without `-lex` |
+| `LetterDistribution` | string | e.g. `english`, for positions without `-ld` |
 | `Leaves` | string | Leave file identifier |
 | `WinPctTable` | string | Win % table identifier |
 | `ChallengeRule` | combo | `void`, `single`, `double`, `triple`, `five_point`, `ten_point` |
 | `Variant` | combo | `classic`, `wordsmog`, ... |
 | `Threads` | spin | Default thread count for `go` |
+| `Model` | string | Neural network the engine evaluates with; empty for none |
 
 Engines may add their own options. Names starting `SIU_` are reserved for
 this spec.
@@ -142,8 +179,10 @@ position cgp <cgp> [moves <move> ... [rack.<tiles>]]
 siunewgame
 ```
 
-- `moves` plays the listed moves from the CGP. Inference needs this form: the
-  engine must see the position before the opponent's move, and the move.
+- `moves` plays the listed moves from the CGP. Inference reads the
+  opponent's last move, and needs the position before it: either the CGP of
+  that position and the move in `moves`, or the CGP after the move with the
+  move in its `-lm` operation (with its through tiles marked and its score).
 - Each `position` replaces the previous one. Engines may cache work across
   positions, keyed by position, but must not depend on it.
 - `siunewgame` says the next position comes from a different game. It is
@@ -152,38 +191,54 @@ siunewgame
 ## 6. Searching
 
 ```
-go [<mode>] [searchmoves <m> ...] [alsosearchmoves <m> ...] [depth <n>]
-   [iterations <n>] [movetime <ms>] [stopcondition 95|98|99] [firstwin]
-   [useinference] [threads <n>] [infinite]
+go [<mode>] [<parameter> ...]
 stop
 quit
 ```
 
 Modes: `gen`, `sim`, `infer`, `endgame`, `peg`, `auto`. With no mode, `auto`
 is assumed: the engine picks the phase, as BestBot and MAGPIE's PlayChooser
-do.
+do, and says which (`info string mode <mode>`) before its first result.
 
-| Parameter | Meaning |
-| --- | --- |
-| `searchmoves` | Analyse only these moves |
-| `alsosearchmoves` | Add these to the engine's own candidates; for annotation, the move actually played |
-| `depth` | Plies: sim look-ahead, or endgame search depth |
-| `iterations` | Sim iterations |
-| `movetime` | Search exactly this many ms |
-| `stopcondition` | Sim stops when the leader is this % certain |
-| `firstwin` | Endgame and pre-endgame: return as soon as any win is found |
-| `useinference` | Sim draws opponent racks from the last `infer` result |
-| `infinite` | Search until `stop` |
+| Parameter | Modes | Meaning |
+| --- | --- | --- |
+| `searchmoves <m> ...` | all but infer | Analyse only these moves |
+| `alsosearchmoves <m> ...` | gen, sim, endgame, peg | Add these to the engine's own candidates and report them; for annotation, the move actually played |
+| `depth <n>` | sim, endgame, peg | Plies: sim look-ahead, endgame search depth, the depth of a pre-endgame's endgames |
+| `iterations <n>` | sim | Sim iterations |
+| `candidates <n>` | sim | How many of the engine's own candidates to sim |
+| `multipv <n>` | gen, infer, endgame, peg | Report the best n moves, or the n likeliest leaves (defaults: 1 for gen and endgame, all for peg, the engine's choice for infer) |
+| `movetime <ms>` | all | Search at most this many ms |
+| `stopcondition <pct>` | sim | Stop when the leader is this % certain (e.g. `95`, `99`, `99.9`) |
+| `firstwin` | endgame, peg | Return as soon as any win is found |
+| `useinference` | sim | Draw opponent racks from an inference of the last move (section 5) |
+| `seed <n>` | sim, infer, auto | Seed the search's randomness: the same seed on one thread gives the same result |
+| `threads <n>` | all | Threads for this search |
+| `infinite` | sim, endgame, peg | Search until `stop` |
 
-- Limits combine; the search ends at the first one reached.
-- An engine that cannot honour a parameter (e.g. Quackle has no
-  `stopcondition`) answers `info string ignored <parameter>` and continues. It
-  never ignores one silently.
-- On `stop`, or when a limit is reached, the engine sends its final `info`
-  lines, then `bestmove`. Every `go` ends with exactly one `bestmove`.
+- Move lists run to the next parameter; a move never looks like one.
+- Limits combine; the search ends at the first one reached. A sim with no
+  limit runs until `stop`.
+- An engine that knows a parameter but cannot honour it (e.g. Quackle has no
+  `stopcondition`) answers `info string ignored <parameter>` and continues.
+  It never ignores one silently.
+- Engines may add parameters of their own for a mode (Macondo's pre-endgame
+  takes `maxtilesleft`, for example). A parameter the engine does not know
+  refuses the `go` (`info string error bad-go <token>`): the engine can't
+  tell whether the next token is its value.
+- A `go` that is refused (no position, a mode not declared, a bad
+  parameter, nothing to infer) gets an error and no `bestmove`. A `go` that
+  starts ends with exactly one `bestmove`: on `stop`, or when a limit is
+  reached, the engine sends its final `info` lines, then `bestmove`.
   (`go infer` ends with `bestmove none`.)
+- While a search runs the engine takes `stop`, `isready` and `quit`; any
+  other command gets `info string error busy` and is dropped.
 
 ## 7. Output
+
+`info` lines are a kind (`sim`, `endgame`, ...) followed by key/value
+pairs, ending with at most one list (`pv`). A front end skips keys it does
+not know; an engine may add keys of its own.
 
 ### Provenance
 
@@ -192,49 +247,174 @@ so numbers from different engines or leave generations are never compared by
 accident:
 
 ```
-info string provenance engine=<name>/<version> leaves=<id> winpct=<id> lexicon=<code>
+info string provenance engine=<name>/<version> leaves=<id> winpct=<id> lexicon=<code> [model=<id>@<revision>]
 ```
 
 ### General info (from UCGI)
 
 `depth`, `time` (ms), `nodes`, `nps`, `hashfull` (permill), `currmove`,
 `currmovenumber`, `pv <m> ...`, `score wp <x>` / `score eq <x>` (optionally
-`lowerbound` / `upperbound`), and `string <rest of line>`.
+`lowerbound` / `upperbound`), and `string <rest of line>`. Progress lines
+use them, as often as the engine likes (about once a second).
 
-### Per-mode results
+### gen
 
 ```
 info gen move <m> score <n> eq <x> leave <tiles>
-info sim move <m> wp <x> wpse <x> eq <x> eqse <x> iters <n>
-info infer leave <tiles> prob <p>
-info endgame depth <n> score spread <+n> pv <m> ...
-info peg move <m> w:<draws> d:<draws> l:<draws> [spread <+n>]
-bestmove <m>
 ```
 
-- Sim lines repeat as estimates converge. `wpse` and `eqse` are the standard
-  errors; MAGPIE already reports them in UCGI mode.
-- The `peg` draws are `|`-separated, from UCGI: `info peg 8D.QI w:AB|AC|DE d:BB l:AH`.
-- Win % and equity are not defined identically across engines (win % tables,
-  MAGPIE's spread projection). SIU reports which definition was used, through
-  provenance, rather than forcing one.
+One line per move, best first, `multipv` of them. An empty leave is `-`.
+
+### sim
+
+```
+info sim move <m> wp <x> wpse <x> eq <x> eqse <x> iters <n> [pruned 1] [ply<k>score <x> ply<k>sd <x> ply<k>bingo <pct> ...]
+info sim status <reason> iters <n>
+```
+
+- One `info sim move` line per candidate, best first. They repeat as
+  estimates converge; the last set before `bestmove` is final.
+- `wp` is win % (0-100), `eq` equity; `wpse` and `eqse` are their standard
+  errors. `iters` counts the candidate's rollouts.
+- `pruned 1`: best-arm identification stopped simming this candidate.
+- Per ply k of the rollouts (1 = the opponent's reply): the mean score made,
+  its standard deviation, and the % of bingos.
+- The final set is preceded by a status line giving why the sim stopped:
+  `threshold` (`stopcondition` met), `iterations`, `movetime`, `stop`, or a
+  reason of the engine's own (a rollout budget, say), and the iterations
+  run.
+
+### infer
+
+```
+info infer leave <tiles> prob <p>
+info infer summary leaves <n> [<key> <value> ...]
+```
+
+The leaves the opponent may have kept after their last move with their
+probabilities, most likely first, `multipv` of them: there can be over a
+hundred thousand. The summary counts them all and may say how the read was
+made (Macondo: `tau`, `sims`).
+
+### endgame
+
+```
+info endgame depth <d> move <m> spread <n> exact <0|1> nodes <n> time <ms> pv <m> ... [| <m> ...]
+```
+
+- `spread` is the change in the spread of the player on turn from now to
+  the end of the game, if both sides play the line.
+- `exact 1`: the value is proven; no line behind it stopped short of the end
+  of the game, and no deeper search can change it. `exact 0`: it rests on
+  estimates at the search's horizon.
+- In `pv`, a `|` separates the moves the search looked at from the
+  engine's estimate of how the game finishes.
+- After each depth, one line per reported move: the best `multipv`, then
+  each of `alsosearchmoves`.
+
+### peg
+
+```
+info peg depth <d> endgames <n> time <ms> best <m> points <p>
+info peg status <done|stopped|movetime> depth <d> endgames <n> time <ms> orderings <n>
+info peg move <m> points <p> win <n> draw <n> loss <n> [spread <n>]
+info peg move <m> cut 1
+```
+
+- A pre-endgame values each move over every ordering in which the unseen
+  tiles can be drawn, counted with multiplicity (`orderings` in all). The
+  opponent knows the bag and tries every reply. `win`, `draw` and `loss`
+  count orderings; `points` is wins plus half the draws.
+- Progress: a line after each depth of the endgames but the last.
+- The final set: a status line (`stopped` or `movetime` when the results are
+  those of the last depth finished), then one line per move, best first.
+  `spread` breaks ties between moves with the same points; `cut 1`: the
+  search stopped valuing the move once it could not be best.
+- Per-tile and per-ordering results come from `result` queries (section 8).
+
+An engine that explains a result says how one ordering plays out:
+
+```
+go peg searchmoves <m> eventuality <tiles>
+info peg eventuality play <m> outcome <win|draw|loss> rack <tiles> opprack <tiles> bag <tiles>
+info peg eventuality drawn rack <tiles> bag <tiles>
+info peg eventuality reply <m> tried <n> opprack <tiles> bag <tiles>
+info peg eventuality nested depth <k> rack <tiles> opprack <tiles> bag <tiles> unseen <tiles> best <m> verdict <outcome>
+info peg eventuality nested depth <k> bag <tiles> count <n> <outcome> [actual 1]
+```
+
+The draws in `<tiles>` order; the opponent's reply that decides the result
+and how many replies were tried to find it; then, at each later turn with
+tiles in the bag, the move chosen across the orderings the player can't tell
+apart and each ordering's verdict.
+
+### bestmove
+
+```
+bestmove <m>
+```
 
 ### Errors
 
 ```
-info string error <code> <free text>
+info string error <code> [<detail>]
 ```
 
-Codes: `unknown-command`, `bad-position`, `bad-move`, `unsupported-mode`,
-`no-position`.
+Codes: `unknown-command`, `bad-position`, `bad-move`, `bad-go`,
+`bad-option`, `unsupported-mode`, `no-position`, `busy`, `no-result`,
+`cannot-infer`, `data-not-found`. Engines may add their own.
 
-## 8. Example session
+## 8. Results after a search
+
+Some results are too big to stream: which squares a sim's rollouts played
+on, every reply they saw, each ordering of a pre-endgame. The engine keeps a
+summary of its last search (until the next `position`, `go` or
+`siunewgame`) and answers queries about it:
+
+```
+> result <kind> [<argument> ...]
+< info <kind> ...
+< resultok
+```
+
+| Query | Answer |
+| --- | --- |
+| `result heatmap <m> <ply>` | `info heatmap move <m> ply <k> total <n> counts <n> ...`: how often the rollouts after `<m>` placed a tile on each square at ply k, row by row |
+| `result followups <m> <ply>` | `info followup move <m> ply <k> reply <m> count <n> score <n> bingo <0|1>`, most frequent first, then `info followups move <m> ply <k> total <n> other <n>` |
+| `result lanes <m> <ply>` | `info lane move <m> ply <k> lane <coord> count <n> meanscore <x> maxscore <n> bingos <n>`, one per row and column the replies of two or more tiles were made in |
+| `result tiles` | `info tile <t> present <pct> mean <x>`: how often the opponent's sampled rack held the tile, and how many on average |
+| `result outcomes <m>` | `info outcome move <m> bag <tiles> <win|draw|loss> count <n>`: each ordering of a pre-endgame |
+| `result pegtiles <m>` | `info pegtile move <m> tile <t> win <n> draw <n> loss <n>`: a pre-endgame's orderings by the first tile the player on turn draws |
+
+- The summaries are fixed in size, whatever the length of the search: a
+  heat map is a counter per square, a follow-up table holds a bounded number
+  of replies (the rest are counted in `other`, so totals stay exact).
+- A query with nothing to answer from gets `info string error no-result`,
+  then `resultok`.
+
+## 9. Remote evaluation
+
+An engine that evaluates positions with a neural network may hand the
+evaluation to its front end: a WASM engine with no inference runtime, or one
+sharing a GPU server. This is the one case where the front end answers the
+engine:
+
+```
+< evalreq id <n> model <id> count <n> <base64 input>
+> evalresp id <n> <base64 output>
+```
+
+The tensors' layout is the model's (its model card says it). The front end
+answers every `evalreq`, in any order, while a search runs.
+
+## 10. Example session
 
 ```
 > siu
 < id name MAGPIE 0.x
 < id author MAGPIE authors
-< capability gen sim infer endgame peg auto stream stop
+< id protocol siu 0.3
+< capability gen sim infer endgame peg auto stream stop results
 < option name Lexicon type string default CSW24
 < option name Threads type spin default 8 min 1 max 256
 < siuok
@@ -248,17 +428,23 @@ Codes: `unknown-command`, `bad-position`, `bad-move`, `unsupported-mode`,
 < info sim move 8H.NASTIER wp 60.8 wpse 0.9 eq 73.6 eqse 1.2 iters 400
 < ...
 > stop
+< info sim status stop iters 6400
+< info sim move 8D.RETAINS wp 61.4 wpse 0.4 eq 74.3 eqse 0.5 iters 3300
+< ...
 < bestmove 8D.RETAINS
+> result heatmap 8D.RETAINS 1
+< info heatmap move 8D.RETAINS ply 1 total 3300 counts 0 0 0 ...
+< resultok
 ```
 
-## 9. What SIU leaves out
+## 11. What SIU leaves out
 
 Front-end concerns stay with the front end: no clocks (`1time`, `2inc`),
 playing strength (`UCGI_LimitStrength`, `UCGI_Elo`), opponent identity
 (`UCGI_Opponent`), registration or copy protection. These came from UCI's
 engine-versus-human play and do not serve analysis.
 
-## 10. Conformance
+## 12. Conformance
 
 A shared test corpus (`conformance/`) of CGP positions and a harness that
 drives any SIU engine and checks protocol behaviour: the handshake,
@@ -266,7 +452,7 @@ capabilities matching behaviour, `isready` while searching, `stop` answered
 promptly, exactly one `bestmove` per `go`, legal moves, and exact endgame
 results where a position has a known answer.
 
-## 11. Local bridge
+## 13. Local bridge
 
 A browser cannot start a child process, so a web front end reaches engines
 on the user's own machine through **`siu-bridge`**: a small local program
@@ -280,14 +466,14 @@ The bridge launches only the engines in its config, never anything else.
 ```toml
 [[engine]]
 id      = "macondo"
-command = ["/usr/local/bin/macondo-siu"]
+command = ["/usr/local/bin/macondo-zig"]
 
 [[engine]]
 id      = "magpie"
 command = ["/opt/magpie/bin/magpie", "-mode", "siu"]
 ```
 
-(The commands are placeholders: neither engine has an SIU mode yet.)
+(The MAGPIE command is a placeholder: it has no SIU mode yet.)
 
 ### Connection
 
@@ -308,7 +494,7 @@ commands.
 
 ```
 > bridge hello token <token>
-< bridge ok 0.2
+< bridge ok 0.3
 > bridge engines
 < bridge engine macondo
 < bridge engine magpie
@@ -325,46 +511,75 @@ Results from a local engine stay local unless the user saves them, for
 example into the game's annotation. The bridge sends nothing anywhere on its
 own.
 
-## 12. Engine survey (2026-10)
+## 14. Engine survey (2026-11)
 
 | | Macondo | MAGPIE | Quackle | Elise |
 | --- | --- | --- | --- | --- |
-| Interface today | Interactive shell; unmerged `ucgi` branch (2024) with `cgp`, `gen`, `sim` | Shell with async `stop`/`status`, `libmagpie`, WASM worker; UCGI move notation and output mode | C++ library + bindings | Batch CLI over a GCG |
+| Interface today | Interactive shell; its Zig engine (`macondo-zig`) speaks SIU | Shell with async `stop`/`status`, `libmagpie`, WASM worker; `-hr false` table output, moves as `8d QI` | C++ library + bindings | Batch CLI over a GCG |
 | CGP | Yes | Yes | No (adapter) | No (adapter) |
 | Gen / sim | Yes | Yes, BAI stopping | Yes, fixed iterations | Yes |
 | Inference | Yes | Yes | No | Yes |
 | Endgame | Yes | Yes | Yes | Yes |
-| Pre-endgame | Yes | Yes | Up to 2 in bag | Static evaluation only |
+| Pre-endgame | Yes, 1-6 in the bag | Yes | Up to 2 in bag | Static evaluation only |
 | License | GPL-3.0 | GPL-3.0 | GPL-3.0 | Unclear; ask the author |
 
-## 13. Changes from UCGI
+## 15. Changes from UCGI
 
 | Area | UCGI draft | SIU |
 | --- | --- | --- |
-| Handshake | `ucgi` / `ucgiok` | `siu` / `siuok`, plus `capability` |
+| Handshake | `ucgi` / `ucgiok` | `siu` / `siuok`, plus `id protocol` and `capability` |
 | Coordinates | Rows lettered, letter first = horizontal | CGP's: rows numbered, number first = horizontal (also GCG, CGH, MAGPIE) |
+| Through tiles | The letters, unmarked | In parentheses, as CGP's `lm` (unmarked accepted) |
 | Challenged-off plays | Not covered | `phony.<coord>.<tiles>` (from CGP) |
 | Search kinds | One `go` | `go <mode>`: gen, sim, infer, endgame, peg, auto |
-| Sim depth | `depth` | `depth`, plus `iterations` |
-| Sim results | `score wp`, `score eq` | Per-candidate `info sim` with standard errors |
+| Sim depth | `depth` | `depth`, plus `iterations` and `candidates` |
+| Sim results | `score wp`, `score eq` | Per-candidate `info sim` with standard errors and per-ply stats |
+| Endgame results | `score`, `pv` | `info endgame` with the spread, whether it is exact, and the line split where the search ended |
+| Pre-endgame results | `info peg` with the draws | Counts of orderings; per-tile and per-ordering results on request |
 | Inference | Not covered | `go infer`, `info infer`, `useinference` |
-| Provenance | None | Mandatory line naming engine, leaves, win % table |
+| Results after a search | None | `result` queries |
+| Neural networks | None | `Model` option, `evalreq` / `evalresp` |
+| Provenance | None | Mandatory line naming engine, leaves, win % table, model |
 | Unsupported parameters | Unspecified | `info string ignored <param>` |
 | Clocks, strength, opponent, registration, copy protection | Present | Removed |
 | `ucginewgame` | Present | Renamed `siunewgame` |
-| Kept as is | | Transport rules, forced mode, `isready`, `setoption`, option types, `searchmoves`, `alsosearchmoves`, `stopcondition`, `firstwin`, `info peg`, `DataPath`, `EndgameHash`, `bestmove` |
+| Kept as is | | Transport rules, forced mode, `isready`, `setoption`, option types, `searchmoves`, `alsosearchmoves`, `stopcondition`, `firstwin`, `DataPath`, `EndgameHash`, `bestmove` |
 
-## 14. Open questions
+## 16. Changes from draft 0.2
+
+- Through tiles are written in parentheses, as CGP's `lm` has required
+  since draft 0.2 was written; unmarked and `.` are accepted.
+- The opponent's rack field is the tiles known to be on it, used in every
+  mode (CGP's recommendation, now a rule).
+- Inference may read the last move from the CGP's `-lm` instead of `moves`.
+- Handshake: `id protocol`, and the capabilities `seed`, `multipv`,
+  `results`, `remoteeval`.
+- `go`: `seed`, `candidates`, `multipv`; `stopcondition` takes any %; a
+  refused `go` gets no `bestmove`; `busy` while searching; unknown
+  parameters refuse the `go`; `go auto` says which mode it chose.
+- Sim: `pruned`, per-ply stats, a status line with the reason it stopped.
+- Infer: a summary line.
+- Endgame: `exact`, `nodes`, `time`, the `|` in `pv`, `multipv` and
+  `alsosearchmoves` lines.
+- Pre-endgame: any number of tiles in the bag; counts of orderings instead
+  of the draws, a status line, `cut`, progress, eventualities.
+- `result` queries (section 8), remote evaluation (section 9), the `Model`
+  option and `model=` in provenance.
+- More error codes.
+
+## 17. Open questions
 
 1. *(Settled 2026-10-07: the name is SIU, and it lives here beside CGP and
    CGH.)*
 2. *(Settled 2026-10-07: coordinates are CGP's.)*
 3. **Whole-game analysis** (what the BestBot worker does): a `go` over a CGH
-   game, or left to the front end looping over positions?
+   game, or left to the front end looping over positions? (Leaning: the
+   front end loops, with `siunewgame` between games.)
 4. **Analysis in CGH.** CGH events have a free-text comment but no field for
    structured engine results; "save to annotation" needs one. CGH's
    `ChallengeRule` enum also lacks `VOID`.
-5. **Native modes.** A `macondo siu` command, or an adapter over the shell?
-   MAGPIE's UCGI output mode may already be most of the way there.
-6. **Versioning.** Report the protocol version in the handshake
-   (`id protocol siu 0.2`)?
+5. **Native modes.** *(Macondo: its Zig engine speaks SIU.)* MAGPIE: a
+   `-mode siu`, or an adapter over its shell?
+6. *(Settled in 0.3: `id protocol siu <version>`.)*
+7. **Remote evaluation's tensors**: whether SIU should fix an encoding
+   (little-endian f32, shape in the request) or leave it to model cards.

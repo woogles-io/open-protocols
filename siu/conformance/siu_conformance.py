@@ -137,6 +137,9 @@ class Suite:
             has_author = any(l.startswith("id author ") for l in ids)
             self.results.add("handshake: id name and author", "PASS" if has_name and has_author else "FAIL",
                              "" if has_name and has_author else "missing id name or id author")
+            version = grammar.protocol_version(lines)
+            self.results.add("handshake: id protocol", "PASS" if version else "FAIL",
+                             f"siu {version}" if version else "no 'id protocol siu <version>' line")
             caps = [l for l in lines if l.startswith("capability ")]
             if caps:
                 self.capabilities = set(caps[-1].split()[1:])
@@ -194,6 +197,27 @@ class Suite:
             else:
                 self.results.add("go without position reports no-position", "FAIL",
                                  "searched anyway" if searched else "no 'info string error no-position'")
+        finally:
+            engine.close()
+
+    def check_bad_parameter(self) -> None:
+        name = "go with an unknown parameter is refused"
+        mode = next((m for m in ("gen", "sim", "endgame", "peg") if m in self.capabilities), None)
+        position = self.position_for(mode) if mode else None
+        if position is None:
+            self.results.add(name, "SKIP", "no declared mode with a test position")
+            return
+        engine = self.start()
+        try:
+            self.set_position(engine, position)
+            engine.send(f"go {mode} siuconformancebogus 3")
+            lines = engine.drain(1.0)
+            errored = any(grammar.is_error(l, "bad-go") for l in lines)
+            searched = any(l.startswith("bestmove") for l in lines)
+            if errored and not searched:
+                self.results.add(name, "PASS")
+            else:
+                self.results.add(name, "FAIL", "searched anyway" if searched else "no 'info string error bad-go'")
         finally:
             engine.close()
 
@@ -261,6 +285,30 @@ class Suite:
         finally:
             engine.close()
 
+    def check_busy(self) -> None:
+        name = "commands during a search get busy"
+        if "stop" not in self.capabilities:
+            self.results.add(name, "SKIP", "engine does not declare stop")
+            return
+        position = self.position_for("sim") or self.position_for("auto")
+        engine = self.start()
+        try:
+            self.set_position(engine, position)
+            engine.send("go infinite")
+            time.sleep(0.3)
+            engine.send(f"position cgp {position['cgp']}")
+            lines = engine.drain(1.0)
+            busy = any(grammar.is_error(l, "busy") for l in lines)
+            ended = any(l.startswith("bestmove") for l in lines)
+            engine.send("stop")
+            engine.read_until(lambda line: line.startswith("bestmove"), self.timeout)
+            if busy and not ended:
+                self.results.add(name, "PASS")
+            else:
+                self.results.add(name, "FAIL", "the command ended the search" if ended else "no 'info string error busy'")
+        finally:
+            engine.close()
+
     def check_stop(self) -> None:
         name = "stop ends an infinite search with one bestmove"
         if "stop" not in self.capabilities:
@@ -307,9 +355,11 @@ class Suite:
         self.check_unknown_command()
         self.check_stop_when_idle()
         self.check_go_without_position()
+        self.check_bad_parameter()
         for mode in ("gen", "sim", "infer", "endgame", "peg", "auto"):
             self.check_mode(mode)
         self.check_isready_while_searching()
+        self.check_busy()
         self.check_stop()
         self.check_quit()
         rows = self.results.rows

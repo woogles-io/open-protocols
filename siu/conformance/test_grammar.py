@@ -13,12 +13,14 @@ class MoveSyntax(unittest.TestCase):
     def test_valid(self):
         for move in ("8D.DJINN", "8D.DJINN.DIJNNR?", "J1.sCRIEVE", "11D.FIREFANG.AEFGINR.0.1",
                      "3M.CHTHoNIC.CCHIN?T.5.0", "13L.ONYX", "8d.ZA", "ex.ABC", "ex.ABC.ABCDEFG", "ex.4",
-                     "pass", "phony.H11.MAZEY", "8D.[CH]E"):
+                     "pass", "phony.H11.MAZEY", "8D.[CH]E", "8G.S(CAT)TER", "H1.(Q)I",
+                     "8G.S(C)A(T)TER.AEERSST", "phony.8G.S(CAT)TER"):
             with self.subTest(move=move):
                 self.assertTrue(grammar.is_valid_move(move))
 
     def test_invalid(self):
-        for move in ("8D ZA", "\"8D ZA\"", "16A.ZA", "8P.ZA", "8D.", "ex.", "-AEI", "-", "8D.Z(A)", "none"):
+        for move in ("8D ZA", "\"8D ZA\"", "16A.ZA", "8P.ZA", "8D.", "ex.", "-AEI", "-", "8D.(ZA)", "8D.Z(A", "8D.Z()A",
+                     "none"):
             with self.subTest(move=move):
                 self.assertFalse(grammar.is_valid_move(move))
 
@@ -43,6 +45,14 @@ class Positions(unittest.TestCase):
                     unknown_rack_slots = sum(7 - len(rack) for rack in cgp.racks)
                 self.assertEqual(unseen, p["bag"] + unknown_rack_slots)
 
+    def test_operations(self):
+        dash = grammar.parse_cgp("15/15/15/15/15/15/15/6SCATTER2/15/15/15/15/15/15/15 AEINRST/ 0/20 0 "
+                                 "-lex NWL23 -lm 8G.S(CAT)TER 10 -tmr -2500/1000")
+        self.assertEqual(dash.opcodes, {"lex": "NWL23", "lm": "8G.S(CAT)TER 10", "tmr": "-2500/1000"})
+        old = grammar.parse_cgp("15/15/15/15/15/15/15/15/15/15/15/15/15/15/15 AEINRST/ 0/0 0 lex CSW21; oru;")
+        self.assertEqual(old.opcodes, {"lex": "CSW21", "oru": ""})
+        self.assertEqual(grammar.parse_operations("-oru -lex CSW24"), {"oru": "", "lex": "CSW24"})
+
     def test_rejects_bad_rows(self):
         with self.assertRaises(ValueError):
             grammar.parse_cgp("15/15 AEINRST/ 0/0 0")
@@ -56,6 +66,17 @@ class InfoLines(unittest.TestCase):
         self.assertTrue(grammar.is_provenance("info string provenance engine=x/1"))
         self.assertTrue(grammar.is_error("info string error no-position", "no-position"))
         self.assertFalse(grammar.is_error("info string error bad-move", "no-position"))
+
+    def test_parse_info(self):
+        info = grammar.parse_info("info endgame depth 4 move 1G.VIG spread 11 exact 0 pv 1G.VIG 4A.HOER | G7.B(OO)")
+        self.assertEqual(info.kind, "endgame")
+        self.assertEqual(info.values, {"depth": "4", "move": "1G.VIG", "spread": "11", "exact": "0"})
+        self.assertEqual(info.pv, ["1G.VIG", "4A.HOER", "|", "G7.B(OO)"])
+        self.assertIsNone(grammar.parse_info("bestmove 8D.ZA"))
+
+    def test_protocol_version(self):
+        self.assertEqual(grammar.protocol_version(["id name x 1", "id protocol siu 0.3"]), "0.3")
+        self.assertIsNone(grammar.protocol_version(["id name x 1"]))
 
     def test_options(self):
         opt = grammar.parse_option("option name Endgame Hash type spin default 16 min 1 max 8000")
