@@ -36,8 +36,8 @@ SIU is the engine-protocol member of a family of open formats:
 - One command per line, UTF-8, terminated by `\n` (engines also accept
   `\r\n`). Arbitrary whitespace between tokens is allowed.
 - The engine must read input at all times, including while searching.
-- **Forced mode:** the engine never searches without a `go`, and every `go`
-  follows a `position`.
+- The engine never searches without a `go`, and every `go` follows a
+  `position`.
 - An unknown command gets an `unknown-command` error (section 7) and is
   otherwise ignored. A command that is not expected (e.g. `stop` while idle)
   is ignored silently.
@@ -202,8 +202,8 @@ do, and says which (`info string mode <mode>`) before its first result.
 
 | Parameter | Modes | Meaning |
 | --- | --- | --- |
-| `searchmoves <m> ...` | all but infer | Analyse only these moves |
-| `alsosearchmoves <m> ...` | gen, sim, endgame, peg | Add these to the engine's own candidates and report them; for annotation, the move actually played |
+| `only <m> ...` | all but infer | Analyse only these moves |
+| `also <m> ...` | gen, sim, endgame, peg | Add these to the engine's own candidates and report them; for annotation, the move actually played |
 | `depth <n>` | sim, endgame, peg | Plies: sim look-ahead, endgame search depth, the depth of a pre-endgame's endgames |
 | `iterations <n>` | sim | Sim iterations |
 | `candidates <n>` | sim | How many of the engine's own candidates to sim |
@@ -237,7 +237,7 @@ do, and says which (`info string mode <mode>`) before its first result.
 ## 7. Output
 
 `info` lines are a kind (`sim`, `endgame`, ...) followed by key/value
-pairs, ending with at most one list (`pv`). A front end skips keys it does
+pairs, ending with at most one list (`line`). A front end skips keys it does
 not know; an engine may add keys of its own.
 
 ### Provenance
@@ -250,12 +250,18 @@ accident:
 info string provenance engine=<name>/<version> leaves=<id> winpct=<id> lexicon=<code> [model=<id>@<revision>]
 ```
 
-### General info (from UCGI)
+### Progress
 
-`depth`, `time` (ms), `nodes`, `nps`, `hashfull` (permill), `currmove`,
-`currmovenumber`, `pv <m> ...`, `score wp <x>` / `score eq <x>` (optionally
-`lowerbound` / `upperbound`), and `string <rest of line>`. Progress lines
-use them, as often as the engine likes (about once a second).
+```
+info time <ms> nodes <n> nps <n> [<key> <value> ...]
+info string <rest of line>
+```
+
+As often as the engine likes (about once a second), how long the search
+has run and how many positions it has visited, with keys of the mode's
+own: a sim's rollouts so far and its leader (`iters <n> wp <x> eq <x> best
+<m>`). `info string` is free text for people, never to be parsed (but for
+the provenance, error and `ignored` lines this section defines).
 
 ### gen
 
@@ -300,7 +306,7 @@ made (Macondo: `tau`, `sims`). A read stopped short gives no leaves, only
 ### endgame
 
 ```
-info endgame depth <d> move <m> spread <n> exact <0|1> nodes <n> time <ms> pv <m> ... [| <m> ...]
+info endgame depth <d> move <m> spread <n> exact <0|1> nodes <n> time <ms> line <m> ... [| <m> ...]
 ```
 
 - `spread` is the change in the spread of the player on turn from now to
@@ -308,17 +314,17 @@ info endgame depth <d> move <m> spread <n> exact <0|1> nodes <n> time <ms> pv <m
 - `exact 1`: the value is proven; no line behind it stopped short of the end
   of the game, and no deeper search can change it. `exact 0`: it rests on
   estimates at the search's horizon.
-- In `pv`, a `|` separates the moves the search looked at from the
+- In `line`, a `|` separates the moves the search looked at from the
   engine's estimate of how the game finishes.
 - After each depth, the best move's line, as the search deepens.
-- With `top` above 1 or `alsosearchmoves`, the final lines also give
+- With `top` above 1 or `also`, the final lines also give
   each move reported, ranked, before `bestmove`: the best `top`
   moves, best first (the second is the best move once the first is left
-  out, and so on), then each move of `alsosearchmoves` not among them.
+  out, and so on), then each move of `also` not among them.
   Their values are exact as the best's is.
 
 ```
-info endgame rank <k> depth <d> move <m> spread <n> exact <0|1> nodes <n> time <ms> pv <m> ...
+info endgame rank <k> depth <d> move <m> spread <n> exact <0|1> nodes <n> time <ms> line <m> ...
 ```
 
 ### peg
@@ -344,7 +350,7 @@ info peg move <m> cut 1
 An engine that explains a result says how one ordering plays out:
 
 ```
-go peg searchmoves <m> eventuality <tiles>
+go peg only <m> eventuality <tiles>
 info peg eventuality play <m> outcome <win|draw|loss> rack <tiles> opprack <tiles> bag <tiles>
 info peg eventuality drawn rack <tiles> bag <tiles>
 info peg eventuality reply <m> tried <n> opprack <tiles> bag <tiles>
@@ -440,7 +446,7 @@ answers every `evalreq`, in any order, while a search runs.
 > isready
 < readyok
 > position cgp 15/15/15/15/15/15/15/15/15/15/15/15/15/15/15 AEINRST/ 0/0 0
-> go sim depth 2 movetime 30000 stopcondition 99 alsosearchmoves 8H.NASTIER
+> go sim depth 2 movetime 30000 stopcondition 99 also 8H.NASTIER
 < info string provenance engine=MAGPIE/0.x leaves=CSW21 winpct=winpct_english lexicon=CSW21
 < info sim move 8D.RETAINS wp 61.2 wpse 0.9 eq 74.1 eqse 1.1 iters 400
 < info sim move 8H.NASTIER wp 60.8 wpse 0.9 eq 73.6 eqse 1.2 iters 400
@@ -552,16 +558,18 @@ own.
 | Search kinds | One `go` | `go <mode>`: gen, sim, infer, endgame, peg, auto |
 | Sim depth | `depth` | `depth`, plus `iterations` and `candidates` |
 | Sim results | `score wp`, `score eq` | Per-candidate `info sim` with standard errors and per-ply stats |
-| Endgame results | `score`, `pv` | `info endgame` with the spread, whether it is exact, and the line split where the search ended |
+| Endgame results | `score`, `pv` | `info endgame` with the spread, whether it is exact, and the `line`, split where the search ended |
 | Pre-endgame results | `info peg` with the draws | Counts of orderings; per-tile and per-ordering results on request |
 | Inference | Not covered | `go infer`, `info infer`, `useinference` |
 | Results after a search | None | `result` queries |
 | Neural networks | None | `Model` option, `evalreq` / `evalresp` |
 | Provenance | None | Mandatory line naming engine, leaves, win % table, model |
 | Unsupported parameters | Unspecified | `info string ignored <param>` |
+| Moves to analyse | `searchmoves`, `alsosearchmoves` | `only`, `also` |
+| General info | UCI's: `currmove`, `currmovenumber`, `hashfull`, `score` with bounds, `pv` | A progress line (`time`, `nodes`, `nps` and the mode's keys) and each mode's own lines |
 | Clocks, strength, opponent, registration, copy protection | Present | Removed |
 | `ucginewgame` | Present | Renamed `siunewgame` |
-| Kept as is | | Transport rules, forced mode, `isready`, `setoption`, option types, `searchmoves`, `alsosearchmoves`, `stopcondition`, `firstwin`, `DataPath`, `EndgameHash`, `bestmove` |
+| Kept as is | | Transport rules, `isready`, `setoption`, option types, `stopcondition`, `firstwin`, `DataPath`, `EndgameHash`, `bestmove` |
 
 ## 16. Changes from draft 0.2
 
@@ -576,10 +584,14 @@ own.
   counts in every mode: moves, or an inference's leaves); `stopcondition`
   takes any %; a refused `go` gets no `bestmove`; `busy` while searching;
   unknown parameters refuse the `go`; `go auto` says which mode it chose.
+- `searchmoves` and `alsosearchmoves` are `only` and `also`; UCI's general
+  info (`currmove`, `hashfull`, `score` with bounds, `pv`) gives way to a
+  progress line and each mode's own lines. SIU borrows UCI's shape, and
+  names things as crossword players do.
 - Sim: `pruned`, per-ply stats, a status line with the reason it stopped.
 - Infer: a summary line.
-- Endgame: `exact`, `nodes`, `time`, the `|` in `pv`, ranked `top` and
-  `alsosearchmoves` lines.
+- Endgame: `exact`, `nodes`, `time`, the `|` in the line (now `line`, not
+  `pv`), ranked `top` and `also` lines.
 - Pre-endgame: any number of tiles in the bag; counts of orderings instead
   of the draws, a status line, `cut`, progress, eventualities.
 - `result` queries (section 8), remote evaluation (section 9), the `Model`

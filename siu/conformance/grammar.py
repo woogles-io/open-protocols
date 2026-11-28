@@ -145,25 +145,25 @@ def info_kind(line: str):
 class Info:
     kind: str
     values: dict
-    pv: list
+    line: list
 
 
 def parse_info(line: str):
-    """Split 'info <kind> <key> <value> ... [pv <m> ...]' (spec section 7).
+    """Split 'info <kind> <key> <value> ... [line <m> ...]' (spec section 7).
     A key without a value (the line ends) maps to ''. Returns None if the
     line is not an info line."""
     tokens = line.split()
     if len(tokens) < 2 or tokens[0] != "info":
         return None
-    values, pv = {}, []
+    values, moves = {}, []
     i = 2
     while i < len(tokens):
-        if tokens[i] == "pv":
-            pv = tokens[i + 1:]
+        if tokens[i] == "line":
+            moves = tokens[i + 1:]
             break
         values[tokens[i]] = tokens[i + 1] if i + 1 < len(tokens) else ""
         i += 2
-    return Info(tokens[1], values, pv)
+    return Info(tokens[1], values, moves)
 
 
 def protocol_version(lines: list):

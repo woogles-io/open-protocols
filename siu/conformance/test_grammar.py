@@ -68,10 +68,10 @@ class InfoLines(unittest.TestCase):
         self.assertFalse(grammar.is_error("info string error bad-move", "no-position"))
 
     def test_parse_info(self):
-        info = grammar.parse_info("info endgame depth 4 move 1G.VIG spread 11 exact 0 pv 1G.VIG 4A.HOER | G7.B(OO)")
+        info = grammar.parse_info("info endgame depth 4 move 1G.VIG spread 11 exact 0 line 1G.VIG 4A.HOER | G7.B(OO)")
         self.assertEqual(info.kind, "endgame")
         self.assertEqual(info.values, {"depth": "4", "move": "1G.VIG", "spread": "11", "exact": "0"})
-        self.assertEqual(info.pv, ["1G.VIG", "4A.HOER", "|", "G7.B(OO)"])
+        self.assertEqual(info.line, ["1G.VIG", "4A.HOER", "|", "G7.B(OO)"])
         self.assertIsNone(grammar.parse_info("bestmove 8D.ZA"))
 
     def test_protocol_version(self):

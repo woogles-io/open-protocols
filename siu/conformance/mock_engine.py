@@ -20,7 +20,7 @@ FAKE_MOVES = ("8D.ZA", "8H.QI", "ex.ABC", "pass")
 # don't, and those followed by a list of moves.
 VALUED = {"depth", "iterations", "candidates", "top", "movetime", "stopcondition", "seed", "threads"}
 FLAGS = {"firstwin", "useinference", "infinite"}
-MOVE_LISTS = {"searchmoves", "alsosearchmoves"}
+MOVE_LISTS = {"only", "also"}
 
 out_lock = threading.Lock()
 
