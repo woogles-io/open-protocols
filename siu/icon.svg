@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="240" height="240">
+  <rect x="10" y="10" width="100" height="100" rx="14" fill="none" stroke="#566573" stroke-width="3.5" />
+  <g fill="#566573" fill-rule="evenodd">
+    <path d="M 38 46 C 37 30, 46 23, 60 23 C 74 23, 83 30, 82 46 C 80 39, 75 35, 67 34 C 56 33, 45 36, 38 46 Z" />
+    <path d="M 38 55 C 40 55, 43 64, 51 64 C 55 61, 65 61, 69 64 C 77 64, 80 55, 82 55 C 83 75, 75 93, 60 95 C 45 93, 37 75, 38 55 Z M 52 69 C 54 72.5, 66 72.5, 68 69 C 64 67.5, 56 67.5, 52 69 Z" />
+  </g>
+  <text x="97" y="98" font-family="sans-serif" font-weight="800" font-size="16" fill="#566573" text-anchor="end">S</text>
+</svg>
