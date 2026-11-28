@@ -203,14 +203,14 @@ do, and says which (`info string mode <mode>`) before its first result.
 | Parameter | Modes | Meaning |
 | --- | --- | --- |
 | `only <m> ...` | all but infer | Analyse only these moves |
-| `also <m> ...` | gen, sim, endgame, peg | Add these to the engine's own candidates and report them; for annotation, the move actually played |
+| `also <m> ...` | gen, sim, endgame, peg | Add these to the engine's own candidates and report them, whatever `top` says; for annotation, the move actually played. A pre-endgame solves them whatever they leave in the bag, and never stops solving them early |
 | `depth <n>` | sim, endgame, peg | Plies: sim look-ahead, endgame search depth, the depth of a pre-endgame's endgames |
 | `iterations <n>` | sim | Sim iterations |
 | `candidates <n>` | sim | How many of the engine's own candidates to sim |
 | `top <n>` | gen, sim, infer, endgame, peg | Report the best n moves, or the n likeliest leaves (defaults: 1 for gen and endgame, all for sim and peg, the engine's choice for infer); moves given with `also` are reported besides |
 | `movetime <ms>` | all | Search at most this many ms |
 | `stopcondition <pct>` | sim | Stop when the leader is this % certain (e.g. `95`, `99`, `99.9`) |
-| `firstwin` | endgame, peg | Return as soon as any win is found |
+| `firstwin` | endgame | Return as soon as any win is found |
 | `useinference` | sim | Draw opponent racks from an inference of the last move (section 5) |
 | `seed <n>` | sim, infer, auto | Seed the search's randomness: the same seed on one thread gives the same result |
 | `threads <n>` | all | Threads for this search |
