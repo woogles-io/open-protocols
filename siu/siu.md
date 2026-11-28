@@ -309,8 +309,16 @@ info endgame depth <d> move <m> spread <n> exact <0|1> nodes <n> time <ms> pv <m
   estimates at the search's horizon.
 - In `pv`, a `|` separates the moves the search looked at from the
   engine's estimate of how the game finishes.
-- After each depth, one line per reported move: the best `multipv`, then
-  each of `alsosearchmoves`.
+- After each depth, the best move's line, as the search deepens.
+- With `multipv` above 1 or `alsosearchmoves`, the final lines also give
+  each move reported, numbered, before `bestmove`: the best `multipv`
+  moves, best first (the second is the best move once the first is left
+  out, and so on), then each move of `alsosearchmoves` not among them.
+  Their values are exact as the best's is.
+
+```
+info endgame multipv <k> depth <d> move <m> spread <n> exact <0|1> nodes <n> time <ms> pv <m> ...
+```
 
 ### peg
 
