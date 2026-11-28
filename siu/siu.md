@@ -207,7 +207,7 @@ do, and says which (`info string mode <mode>`) before its first result.
 | `depth <n>` | sim, endgame, peg | Plies: sim look-ahead, endgame search depth, the depth of a pre-endgame's endgames |
 | `iterations <n>` | sim | Sim iterations |
 | `candidates <n>` | sim | How many of the engine's own candidates to sim |
-| `top <n>` | gen, infer, endgame, peg | Report the best n moves, or the n likeliest leaves (defaults: 1 for gen and endgame, all for peg, the engine's choice for infer) |
+| `top <n>` | gen, sim, infer, endgame, peg | Report the best n moves, or the n likeliest leaves (defaults: 1 for gen and endgame, all for sim and peg, the engine's choice for infer) |
 | `movetime <ms>` | all | Search at most this many ms |
 | `stopcondition <pct>` | sim | Stop when the leader is this % certain (e.g. `95`, `99`, `99.9`) |
 | `firstwin` | endgame, peg | Return as soon as any win is found |
@@ -274,12 +274,17 @@ One line per move, best first, `top` of them. An empty leave is `-`.
 ### sim
 
 ```
-info sim move <m> wp <x> wpse <x> eq <x> eqse <x> iters <n> [pruned 1] [ply<k>score <x> ply<k>sd <x> ply<k>bingo <pct> ...]
+info sim move <m> score <n> leave <tiles> wp <x> wpse <x> eq <x> eqse <x> iters <n> [pruned 1] [ply<k>score <x> ply<k>sd <x> ply<k>bingo <pct> ...]
 info sim status <reason> iters <n>
 ```
 
-- One `info sim move` line per candidate, best first. They repeat as
-  estimates converge; the last set before `bestmove` is final.
+- A set of `info sim move` lines, the best `top` candidates (default all)
+  best first, comes with each progress line as the estimates converge; the
+  set after the status line, before `bestmove`, is final. Candidates a
+  best-arm sim stopped simming rank last, so a small `top` follows the
+  contenders.
+- `score` is the move's points, `leave` what it keeps (`-` for nothing),
+  so that a front end needs no board of its own to show them.
 - `wp` is win % (0-100), `eq` equity; `wpse` and `eqse` are their standard
   errors. `iters` counts the candidate's rollouts.
 - `pruned 1`: best-arm identification stopped simming this candidate.
@@ -448,12 +453,13 @@ answers every `evalreq`, in any order, while a search runs.
 > position cgp 15/15/15/15/15/15/15/15/15/15/15/15/15/15/15 AEINRST/ 0/0 0
 > go sim depth 2 movetime 30000 stopcondition 99 also 8H.NASTIER
 < info string provenance engine=MAGPIE/0.x leaves=CSW21 winpct=winpct_english lexicon=CSW21
-< info sim move 8D.RETAINS wp 61.2 wpse 0.9 eq 74.1 eqse 1.1 iters 400
-< info sim move 8H.NASTIER wp 60.8 wpse 0.9 eq 73.6 eqse 1.2 iters 400
+< info time 1000 nodes 52000 nps 52000 iters 800 wp 61.2 eq 74.1 best 8D.RETAINS
+< info sim move 8D.RETAINS score 76 leave - wp 61.2 wpse 0.9 eq 74.1 eqse 1.1 iters 400
+< info sim move 8H.NASTIER score 74 leave - wp 60.8 wpse 0.9 eq 73.6 eqse 1.2 iters 400
 < ...
 > stop
 < info sim status stop iters 6400
-< info sim move 8D.RETAINS wp 61.4 wpse 0.4 eq 74.3 eqse 0.5 iters 3300
+< info sim move 8D.RETAINS score 76 leave - wp 61.4 wpse 0.4 eq 74.3 eqse 0.5 iters 3300
 < ...
 < bestmove 8D.RETAINS
 > result heatmap 8D.RETAINS 1
@@ -588,7 +594,9 @@ own.
   info (`currmove`, `hashfull`, `score` with bounds, `pv`) gives way to a
   progress line and each mode's own lines. SIU borrows UCI's shape, and
   names things as crossword players do.
-- Sim: `pruned`, per-ply stats, a status line with the reason it stopped.
+- Sim: `score` and `leave`, `pruned`, per-ply stats, the best `top`
+  candidates with each progress line, a status line with the reason it
+  stopped.
 - Infer: a summary line.
 - Endgame: `exact`, `nodes`, `time`, the `|` in the line (now `line`, not
   `pv`), ranked `top` and `also` lines.
