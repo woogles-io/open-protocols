@@ -377,20 +377,29 @@ summary of its last search (until the next `position`, `go` or
 < resultok
 ```
 
+Plies count from 1, the opponent's reply to the candidate. `<m>` is a
+candidate of the last sim, or a play of the last pre-endgame, written any
+way SIU reads moves; answers write it as the engine does.
+
 | Query | Answer |
 | --- | --- |
-| `result heatmap <m> <ply>` | `info heatmap move <m> ply <k> total <n> counts <n> ...`: how often the rollouts after `<m>` placed a tile on each square at ply k, row by row |
-| `result followups <m> <ply>` | `info followup move <m> ply <k> reply <m> count <n> score <n> bingo <0|1>`, most frequent first, then `info followups move <m> ply <k> total <n> other <n>` |
-| `result lanes <m> <ply>` | `info lane move <m> ply <k> lane <coord> count <n> meanscore <x> maxscore <n> bingos <n>`, one per row and column the replies of two or more tiles were made in |
-| `result tiles` | `info tile <t> present <pct> mean <x>`: how often the opponent's sampled rack held the tile, and how many on average |
-| `result outcomes <m>` | `info outcome move <m> bag <tiles> <win|draw|loss> count <n>`: each ordering of a pre-endgame |
-| `result pegtiles <m>` | `info pegtile move <m> tile <t> win <n> draw <n> loss <n>`: a pre-endgame's orderings by the first tile the player on turn draws |
+| `result heatmap <m> <ply>` | `info heatmap move <m> ply <k> total <n> counts <n> ...`: of the `total` rollouts after `<m>` that reached ply k, how many placed a tile on each square, row by row |
+| `result scores <m> <ply>` | `info scores move <m> ply <k> total <n> counts <score>:<n> ...`: how many moves at ply k scored each score (the scores no move made left out) |
+| `result lanes <m> <ply>` | `info lane move <m> ply <k> lane <8\|H> count <n> meanscore <x> maxscore <n> bingos <n> best <m>` for each row (a number) and column (a letter) in which moves of two tiles or more were made, `best` the first with the lane's best score; then `info lanes move <m> ply <k> total <n> placements <n> single <n> scoreless <n>` (moves of two tiles or more, of one, and passes and exchanges) |
+| `result followups <m> <ply>` | `info followup move <m> ply <k> reply <m> count <n> score <n> bingo <0\|1>` for each move made at ply k, most frequent first (`score` and `bingo` as it was the first time), then `info followups move <m> ply <k> total <n> other <n>` |
+| `result tiles` | `info tile <t> present <n> count <n>` for each tile: in how many of the opponent's sampled racks (at their reply) it was, and how many of it in all; then `info tiles racks <n>` |
+| `result outcomes <m>` | `info outcome move <m> bag <tiles> <win\|draw\|loss> count <n>`: each ordering of a pre-endgame's unseen tiles, in the order they are drawn |
+| `result pegtiles <m>` | `info pegtile move <m> tile <t> win <n> draw <n> loss <n>`: a pre-endgame's orderings by the tiles the player on turn draws after `<m>` (an ordering counts once for each tile drawn) |
 
+- The answers are counts, so that front ends compute fractions and means
+  as they like (a heat map's shading, a lane's share).
 - The summaries are fixed in size, whatever the length of the search: a
   heat map is a counter per square, a follow-up table holds a bounded number
-  of replies (the rest are counted in `other`, so totals stay exact).
-- A query with nothing to answer from gets `info string error no-result`,
-  then `resultok`.
+  of moves (the rest are counted in `other`, so totals stay exact). Engines
+  table follow-ups for plies 1 and 2 at least.
+- A query with nothing to answer from (no search kept, a ply past those
+  summarized) gets `info string error no-result`, a candidate the search
+  didn't have `info string error bad-move`; then `resultok`.
 
 ## 9. Remote evaluation
 
