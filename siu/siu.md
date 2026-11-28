@@ -294,7 +294,8 @@ info infer summary leaves <n> [<key> <value> ...]
 The leaves the opponent may have kept after their last move with their
 probabilities, most likely first, `multipv` of them: there can be over a
 hundred thousand. The summary counts them all and may say how the read was
-made (Macondo: `tau`, `sims`).
+made (Macondo: `tau`, `sims`). A read stopped short gives no leaves, only
+`info infer status <stopped|movetime>`, before `bestmove none`.
 
 ### endgame
 
