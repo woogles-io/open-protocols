@@ -1,5 +1,7 @@
 # SIU
 
+<img src="icon.png" alt="SIU icon: a crossword tile with a bearded face" width="128">
+
 SIU is not an acronym. You can probably guess what it might stand for, but
 it is just SIU.
 
