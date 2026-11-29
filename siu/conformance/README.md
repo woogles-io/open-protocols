@@ -24,7 +24,7 @@ timed search, default 1000), `--positions` (another positions file).
 | Every declared mode: exactly one `bestmove`, valid move syntax (`bestmove none` for infer), provenance before the first result, `info` streamed when `stream` is declared | 6, 7 |
 | `isready` answered mid-search without ending it | 4 |
 | A command other than `stop`, `isready`, `quit` during a search gets `busy` and leaves it running | 6 |
-| `stop` ends `go infinite` with exactly one `bestmove` | 6 |
+| `stop` ends a sim without limits with exactly one `bestmove` | 6 |
 | `quit` exits | 6 |
 
 Undeclared modes are skipped, not failed. Each check runs in a fresh engine

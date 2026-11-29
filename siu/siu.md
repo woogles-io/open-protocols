@@ -214,11 +214,12 @@ do, and says which (`info string mode <mode>`) before its first result.
 | `useinference` | sim | Draw opponent racks from an inference of the last move (section 5) |
 | `seed <n>` | sim, infer, auto | Seed the search's randomness: the same seed on one thread gives the same result |
 | `threads <n>` | all | Threads for this search |
-| `infinite` | sim, endgame, peg | Search until `stop` |
 
 - Move lists run to the next parameter; a move never looks like one.
-- Limits combine; the search ends at the first one reached. A sim with no
-  limit runs until `stop`.
+- Limits combine; the search ends at the first one reached, or when it is
+  done (an endgame solved, a pre-endgame's every play valued). A sim with
+  no limit (no `iterations`, `movetime` or `stopcondition`) runs until
+  `stop`.
 - An engine that knows a parameter but cannot honour it (e.g. Quackle has no
   `stopcondition`) answers `info string ignored <parameter>` and continues.
   It never ignores one silently.
@@ -589,6 +590,8 @@ own.
 - Inference may read the last move from the CGP's `-lm` instead of `moves`.
 - Handshake: `id protocol`, and the capabilities `seed`, `top`,
   `results`, `remoteeval`.
+- `infinite` is gone: a search given no limit runs until it is done or
+  stopped.
 - `go`: `seed`, `candidates`, `top` (UCI's MultiPV, named for what it
   counts in every mode: moves, or an inference's leaves); `stopcondition`
   takes any %; a refused `go` gets no `bestmove`; `busy` while searching;

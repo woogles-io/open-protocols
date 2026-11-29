@@ -262,16 +262,23 @@ class Suite:
         finally:
             engine.close()
 
+    def endless_search(self, name: str):
+        """A position for a search that runs until stop (a sim without
+        limits), or None after recording a skip."""
+        if "stop" not in self.capabilities or "sim" not in self.capabilities:
+            self.results.add(name, "SKIP", "engine does not declare stop and sim")
+            return None
+        return self.position_for("sim")
+
     def check_isready_while_searching(self) -> None:
         name = "isready answered during a search"
-        if "stop" not in self.capabilities:
-            self.results.add(name, "SKIP", "engine does not declare stop")
+        position = self.endless_search(name)
+        if position is None:
             return
-        position = self.position_for("sim") or self.position_for("auto")
         engine = self.start()
         try:
             self.set_position(engine, position)
-            engine.send("go infinite")
+            engine.send("go sim")
             time.sleep(0.3)
             engine.send("isready")
             lines, ok = engine.read_until(lambda line: line.strip() == "readyok", self.timeout)
@@ -287,14 +294,13 @@ class Suite:
 
     def check_busy(self) -> None:
         name = "commands during a search get busy"
-        if "stop" not in self.capabilities:
-            self.results.add(name, "SKIP", "engine does not declare stop")
+        position = self.endless_search(name)
+        if position is None:
             return
-        position = self.position_for("sim") or self.position_for("auto")
         engine = self.start()
         try:
             self.set_position(engine, position)
-            engine.send("go infinite")
+            engine.send("go sim")
             time.sleep(0.3)
             engine.send(f"position cgp {position['cgp']}")
             lines = engine.drain(1.0)
@@ -310,18 +316,17 @@ class Suite:
             engine.close()
 
     def check_stop(self) -> None:
-        name = "stop ends an infinite search with one bestmove"
-        if "stop" not in self.capabilities:
-            self.results.add(name, "SKIP", "engine does not declare stop")
+        name = "stop ends a sim without limits with one bestmove"
+        position = self.endless_search(name)
+        if position is None:
             return
-        position = self.position_for("sim") or self.position_for("auto")
         engine = self.start()
         try:
             self.set_position(engine, position)
-            engine.send("go infinite")
+            engine.send("go sim")
             early = engine.drain(0.5)
             if any(l.startswith("bestmove") for l in early):
-                self.results.add(name, "FAIL", "infinite search ended without stop")
+                self.results.add(name, "FAIL", "a sim without limits ended without stop")
                 return
             sent = time.monotonic()
             engine.send("stop")

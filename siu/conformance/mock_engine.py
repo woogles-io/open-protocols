@@ -19,7 +19,7 @@ FAKE_MOVES = ("8D.ZA", "8H.QI", "ex.ABC", "pass")
 # The go parameters of spec section 6: those that take a value, those that
 # don't, and those followed by a list of moves.
 VALUED = {"depth", "iterations", "candidates", "top", "movetime", "stopcondition", "seed", "threads"}
-FLAGS = {"firstwin", "useinference", "infinite"}
+FLAGS = {"firstwin", "useinference"}
 MOVE_LISTS = {"only", "also"}
 
 out_lock = threading.Lock()
@@ -75,15 +75,16 @@ class Engine:
         if bad is not None and not self.broken:
             say(f"info string error bad-go {bad}")
             return
-        infinite = "infinite" in args
+        # A sim without limits runs until stop.
+        endless = mode == "sim" and not any(k in params for k in ("movetime", "iterations", "stopcondition"))
         movetime = 200
         if "movetime" in args:
             movetime = int(args[args.index("movetime") + 1])
         self.stop_event.clear()
-        self.search = threading.Thread(target=self.run_search, args=(mode, infinite, movetime), daemon=True)
+        self.search = threading.Thread(target=self.run_search, args=(mode, endless, movetime), daemon=True)
         self.search.start()
 
-    def run_search(self, mode: str, infinite: bool, movetime_ms: int) -> None:
+    def run_search(self, mode: str, endless: bool, movetime_ms: int) -> None:
         if not self.broken:
             say(f"info string provenance engine={ENGINE_NAME}/{VERSION} leaves=none winpct=none lexicon={self.lexicon}")
         ticks = 0
@@ -95,7 +96,7 @@ class Engine:
                 say(f"info sim move 8D.ZA wp 55.0 wpse 1.0 eq 20.0 eqse 1.0 iters {ticks * 10}")
             elif mode == "infer":
                 say("info infer leave AEN prob 0.12")
-            if not infinite and ticks * 50 >= movetime_ms:
+            if not endless and ticks * 50 >= movetime_ms:
                 break
         if mode == "sim":
             say(f"info sim status {'stop' if self.stop_event.is_set() else 'movetime'} iters {ticks * 10}")
