@@ -302,15 +302,18 @@ info sim status <reason> iters <n>
 ### infer
 
 ```
-info infer leave <tiles> prob <p>
 info infer summary leaves <n> [<key> <value> ...]
+info infer leave <tiles> prob <p> [<key> <value> ...]
 ```
 
 The leaves the opponent may have kept after their last move with their
 probabilities, most likely first, `top` of them: there can be over a
 hundred thousand. The summary counts them all and may say how the read was
-made (Macondo: `tau`, `sims`). A read stopped short gives no leaves, only
-`info infer status <stopped|movetime>`, before `bestmove none`.
+made (Macondo: `tau`, `sims`, and `bits`, how far the read moved from the
+tile counts alone). A leave line may say how its probability was made
+(Macondo: `rank`, `prior`, `likelihood`, and `measured <n>` or `imputed`).
+A read stopped short says so first, `info infer status <stopped|movetime>`,
+and gives the leaves from what it measured, if any, before `bestmove none`.
 
 ### endgame
 
@@ -386,7 +389,7 @@ info string error <code> [<detail>]
 
 Codes: `unknown-command`, `bad-position`, `bad-move`, `bad-go`,
 `bad-option`, `unsupported-mode`, `no-position`, `busy`, `no-result`,
-`cannot-infer`, `data-not-found`. Engines may add their own.
+`bad-tiles`, `cannot-infer`, `data-not-found`. Engines may add their own.
 
 ## 8. Results after a search
 
@@ -413,17 +416,24 @@ way SIU reads moves; answers write it as the engine does.
 | `result followups <m> <ply>` | `info followup move <m> ply <k> reply <m> count <n> score <n> bingo <0\|1>` for each move made at ply k, most frequent first (`score` and `bingo` as it was the first time), then `info followups move <m> ply <k> total <n> other <n>` |
 | `result tiles` | `info tile <t> present <n> count <n>` for each tile: in how many of the opponent's sampled racks (at their reply) it was, and how many of it in all; then `info tiles racks <n>` |
 | `result outcomes <m>` | `info outcome move <m> bag <tiles> <win\|draw\|loss> count <n>`: each ordering of a pre-endgame's unseen tiles, in the order they are drawn |
+| `result leave <tiles> ...` | `info infer leave <tiles> ...` for each leave, as the read's leave lines, whatever its rank; one the read left out says so (Macondo: `ruled-out`, `negligible` or `impossible`) |
+| `result leaves [contains <tiles>] [top <n>]` | The likeliest leaves holding those tiles, as the read's leave lines (`top` of them, the engine's choice by default), then `info infer leaves matched <n> prob <p>`: how many leaves hold them, and their probability in all |
+| `result leavetiles` | `info infer leavetile <t> prob <p> expected <x>` for each tile the opponent may have kept: the probability they kept one at least, and how many they kept on average |
 | `result pegtiles <m>` | `info pegtile move <m> tile <t> win <n> draw <n> loss <n>`: a pre-endgame's orderings by the tiles the player on turn draws after `<m>` (an ordering counts once for each tile drawn) |
 
 - The answers are counts, so that front ends compute fractions and means
-  as they like (a heat map's shading, a lane's share).
+  as they like (a heat map's shading, a lane's share); an inference's are
+  probabilities, as its leave lines are. `leave`, `leaves` and `leavetiles`
+  answer after `go infer`, or after a sim that read first
+  (`useinference`).
 - The summaries are fixed in size, whatever the length of the search: a
   heat map is a counter per square, a follow-up table holds a bounded number
   of moves (the rest are counted in `other`, so totals stay exact). Engines
   table follow-ups for plies 1 and 2 at least.
 - A query with nothing to answer from (no search kept, a ply past those
   summarized) gets `info string error no-result`, a candidate the search
-  didn't have `info string error bad-move`; then `resultok`.
+  didn't have `info string error bad-move`, tiles it can't read `info
+  string error bad-tiles`; then `resultok`.
 
 ## 9. Remote evaluation
 
@@ -603,7 +613,8 @@ own.
 - Sim: `score` and `leave`, `pruned`, per-ply stats, the best `top`
   candidates with each progress line, a status line with the reason it
   stopped.
-- Infer: a summary line.
+- Infer: a summary line; leaves looked up after the read (`result leave`,
+  `leaves`, `leavetiles`).
 - Endgame: `exact`, `nodes`, `time`, the `|` in the line (now `line`, not
   `pv`), ranked `top` and `also` lines.
 - Pre-endgame: any number of tiles in the bag; counts of orderings instead
