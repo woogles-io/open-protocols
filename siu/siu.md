@@ -46,6 +46,30 @@ SIU is the engine-protocol member of a family of open formats:
   reads its data files (lexica, leave files) through its host, under the
   names it would read below `DataPath`; the protocol does not carry them.
 
+### Session state
+
+A session is stateful, as a UCI session is: the engine keeps the options
+set, the current position, and the results of its last search. What it
+keeps, and for how long, is fixed:
+
+- Options last until set again; the position until the next `position`
+  (section 5). Work an engine caches across positions (tables, data it
+  loaded) is its own, and it must not depend on it (section 5).
+- The last search's results last until the next `position`, `go` or
+  `siunewgame`. `result` queries read them (section 8), as often and in
+  any order; a query never changes what a later search does.
+- One search runs at a time (`busy`, section 6). A front end with several
+  views of one engine decides which of them owns the last results; one
+  that needs two searches at once starts two engines.
+
+Why keep results: a chess search's results are small enough to stream (a
+line per root move), but a crossword search's are not: a sim's heat maps and replies, a pre-endgame's orderings, an
+inference's probability over every leave the opponent may have kept.
+Streaming them would send large amounts nobody reads, and files would tie
+the engine to the front end's machine. So the engine keeps
+them and the front end asks for what it shows, as a poker solver answers
+questions about the game tree it solved.
+
 ## 2. Formats
 
 ### Positions: CGP
@@ -394,9 +418,10 @@ Codes: `unknown-command`, `bad-position`, `bad-move`, `bad-go`,
 ## 8. Results after a search
 
 Some results are too big to stream: which squares a sim's rollouts played
-on, every reply they saw, each ordering of a pre-endgame. The engine keeps a
-summary of its last search (until the next `position`, `go` or
-`siunewgame`) and answers queries about it:
+on, every reply they saw, each ordering of a pre-endgame, every leave an
+inference weighed. The engine keeps a summary of its last search (until the
+next `position`, `go` or `siunewgame`: section 1, Session state) and
+answers queries about it:
 
 ```
 > result <kind> [<argument> ...]
@@ -619,8 +644,9 @@ own.
   `pv`), ranked `top` and `also` lines.
 - Pre-endgame: any number of tiles in the bag; counts of orderings instead
   of the draws, a status line, `cut`, progress, eventualities.
-- `result` queries (section 8), remote evaluation (section 9), the `Model`
-  option and `model=` in provenance.
+- Session state spelled out (section 1); `result` queries (section 8),
+  remote evaluation (section 9), the `Model` option and `model=` in
+  provenance.
 - More error codes.
 
 ## 17. Open questions
