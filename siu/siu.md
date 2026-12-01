@@ -119,7 +119,8 @@ rack.<tiles>                                         not a move: the on-turn rac
 - Engines also accept through tiles unmarked (`8G.SCATTER`: a letter on a
   square that already holds it is played through) and written as `.`
   (`8G.S...TER`), and the exchange prefix `exch.`.
-- Blanks are lowercase. Multi-character tiles are bracketed: `[CH]`.
+- Blanks are lowercase in a tile play; a blank exchanged is `?`, as on a
+  rack (`ex.?EI`). Multi-character tiles are bracketed: `[CH]`.
 - Examples: `8D.DJINN.DIJNNR?`, `J1.sCRIEVE`, `8G.S(CAT)TER`, `ex.ABC.ABCDEFG`,
   `ex.4`, `pass`, `phony.H11.MAZEY`.
 - The tile-play, exchange and phony forms are CGP's `lm` notation; SIU adds

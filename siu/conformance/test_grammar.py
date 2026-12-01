@@ -12,14 +12,15 @@ HERE = Path(__file__).resolve().parent
 class MoveSyntax(unittest.TestCase):
     def test_valid(self):
         for move in ("8D.DJINN", "8D.DJINN.DIJNNR?", "J1.sCRIEVE", "11D.FIREFANG.AEFGINR.0.1",
-                     "3M.CHTHoNIC.CCHIN?T.5.0", "13L.ONYX", "8d.ZA", "ex.ABC", "ex.ABC.ABCDEFG", "ex.4",
+                     "3M.CHTHoNIC.CCHIN?T.5.0", "13L.ONYX", "8d.ZA", "ex.ABC", "ex.ABC.ABCDEFG", "ex.?EI",
+                     "ex.?EI.?EIJKLM", "ex.4",
                      "pass", "phony.H11.MAZEY", "8D.[CH]E", "8G.S(CAT)TER", "H1.(Q)I",
                      "8G.S(C)A(T)TER.AEERSST", "phony.8G.S(CAT)TER"):
             with self.subTest(move=move):
                 self.assertTrue(grammar.is_valid_move(move))
 
     def test_invalid(self):
-        for move in ("8D ZA", "\"8D ZA\"", "16A.ZA", "8P.ZA", "8D.", "ex.", "-AEI", "-", "8D.(ZA)", "8D.Z(A", "8D.Z()A",
+        for move in ("8D ZA", "\"8D ZA\"", "16A.ZA", "8P.ZA", "8D.", "ex.", "ex.A(B)C", "-AEI", "-", "8D.(ZA)", "8D.Z(A", "8D.Z()A",
                      "none"):
             with self.subTest(move=move):
                 self.assertFalse(grammar.is_valid_move(move))

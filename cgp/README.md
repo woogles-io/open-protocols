@@ -164,7 +164,7 @@ move. (Inferring what the player kept is one use.) A move written without
 parentheses had no through tiles. Records written before this rule may have
 left through tiles unmarked; a reader can't tell those from placed tiles.
 
-If the move is an exchange, represent as `ex.TILES` if the tiles are known, or replace the tiles with a number of exchanged tiles (e.g. `ex.2`).
+If the move is an exchange, represent as `ex.TILES` if the tiles are known (a blank as `?`, as on a rack: `ex.?EI`), or replace the tiles with a number of exchanged tiles (e.g. `ex.2`).
 
 If the move is a pass or a failed challenge, represent it as `pass`.
 

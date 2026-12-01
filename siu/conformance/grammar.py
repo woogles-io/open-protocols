@@ -17,7 +17,7 @@ _RACK = rf"{_RACK_TILE}+"
 _COORD = r"(?:\d+[A-Za-z]+|[A-Za-z]+\d+)"
 
 _TILE_PLAY = re.compile(rf"^(?P<coord>{_COORD})\.(?P<tiles>{_TILES})(?:\.{_RACK}(?:\.\d+(?:\.\d+)?)?)?$")
-_EXCHANGE = re.compile(rf"^ex\.(?:\d+|{_TILES}(?:\.{_RACK})?)$")
+_EXCHANGE = re.compile(rf"^ex\.(?:\d+|{_RACK}(?:\.{_RACK})?)$")  # rack tiles: a blank thrown in is ?
 _PHONY = re.compile(rf"^phony\.(?P<coord>{_COORD})\.(?P<tiles>{_TILES})$")
 
 
