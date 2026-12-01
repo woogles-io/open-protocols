@@ -272,8 +272,12 @@ so numbers from different engines or leave generations are never compared by
 accident:
 
 ```
-info string provenance engine=<name>/<version> leaves=<id> winpct=<id> lexicon=<code> [model=<id>@<revision>]
+info string provenance engine=<name>/<version> leaves=<id> winpct=<id> lexicon=<code> [model=<id>@<revision>] [<key>=<value> ...]
 ```
+
+An engine may add keys of its own for other data a result depends on
+(Macondo: `preendgame=<file>`, a pre-endgame table other than the
+lexicon's).
 
 ### Progress
 
