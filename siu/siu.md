@@ -290,7 +290,9 @@ info string <rest of line>
 As often as the engine likes (about once a second), how long the search
 has run and how many positions it has visited, with keys of the mode's
 own: a sim's rollouts so far and its leader (`iters <n> wp <x> eq <x> best
-<m>`). `info string` is free text for people, never to be parsed (but for
+<m>`); an endgame's best move so far, from the last depth finished
+(`depth <d> spread <n> best <m>`); a pre-endgame's endgames solved, and
+its best play so far (`endgames <n> depth <d> points <p> best <m>`). `info string` is free text for people, never to be parsed (but for
 the provenance, error and `ignored` lines this section defines).
 
 ### gen
