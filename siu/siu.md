@@ -263,8 +263,9 @@ do, and says which (`info string mode <mode>`) before its first result.
 ## 7. Output
 
 `info` lines are a kind (`sim`, `endgame`, ...) followed by key/value
-pairs, ending with at most one list (`line`). A front end skips keys it does
-not know; an engine may add keys of its own.
+pairs, ending with at most one list (`line`, or a result's `counts`). Every
+other token is a key or its value; a flag is a key with the value `1`. A
+front end skips keys it does not know; an engine may add keys of its own.
 
 ### Provenance
 
@@ -283,7 +284,7 @@ lexicon's).
 ### Progress
 
 ```
-info time <ms> nodes <n> nps <n> [<key> <value> ...]
+info progress time <ms> nodes <n> nps <n> [<key> <value> ...]
 info string <rest of line>
 ```
 
@@ -333,7 +334,7 @@ info sim status <reason> iters <n>
 ### infer
 
 ```
-info infer summary leaves <n> [<key> <value> ...]
+info infer leaves <n> [<key> <value> ...]
 info infer leave <tiles> prob <p> [<key> <value> ...]
 ```
 
@@ -342,7 +343,7 @@ probabilities, most likely first, `top` of them: there can be over a
 hundred thousand. The summary counts them all and may say how the read was
 made (Macondo: `tau`, `sims`, and `bits`, how far the read moved from the
 tile counts alone). A leave line may say how its probability was made
-(Macondo: `rank`, `prior`, `likelihood`, and `measured <n>` or `imputed`).
+(Macondo: `rank`, `prior`, `likelihood`, and `measured <n>` or `imputed 1`).
 A read stopped short says so first, `info infer status <stopped|movetime>`,
 and gives the leaves from what it measured, if any, before `bestmove none`.
 
@@ -394,11 +395,11 @@ An engine that explains a result says how one ordering plays out:
 
 ```
 go peg only <m> eventuality <tiles>
-info peg eventuality play <m> outcome <win|draw|loss> rack <tiles> opprack <tiles> bag <tiles>
+info peg eventuality play move <m> outcome <win|draw|loss> rack <tiles> opprack <tiles> bag <tiles>
 info peg eventuality drawn rack <tiles> bag <tiles>
-info peg eventuality reply <m> tried <n> opprack <tiles> bag <tiles>
+info peg eventuality reply move <m> tried <n> opprack <tiles> bag <tiles>
 info peg eventuality nested depth <k> rack <tiles> opprack <tiles> bag <tiles> unseen <tiles> best <m> verdict <outcome>
-info peg eventuality nested depth <k> bag <tiles> count <n> <outcome> [actual 1]
+info peg eventuality nested depth <k> bag <tiles> count <n> outcome <outcome> [actual 1]
 ```
 
 The draws in `<tiles>` order; the opponent's reply that decides the result
@@ -446,10 +447,10 @@ way SIU reads moves; answers write it as the engine does.
 | `result scores <m> <ply>` | `info scores move <m> ply <k> total <n> counts <score>:<n> ...`: how many moves at ply k scored each score (the scores no move made left out) |
 | `result lanes <m> <ply>` | `info lane move <m> ply <k> lane <8\|H> count <n> meanscore <x> maxscore <n> bingos <n> best <m>` for each row (a number) and column (a letter) in which moves of two tiles or more were made, `best` the first with the lane's best score; then `info lanes move <m> ply <k> total <n> placements <n> single <n> scoreless <n>` (moves of two tiles or more, of one, and passes and exchanges) |
 | `result followups <m> <ply>` | `info followup move <m> ply <k> reply <m> count <n> score <n> bingo <0\|1>` for each move made at ply k, most frequent first (`score` and `bingo` as it was the first time), then `info followups move <m> ply <k> total <n> other <n>` |
-| `result tiles` | `info tile <t> present <n> count <n>` for each tile: in how many of the opponent's sampled racks (at their reply) it was, and how many of it in all; then `info tiles racks <n>` |
-| `result outcomes <m>` | `info outcome move <m> bag <tiles> <win\|draw\|loss> count <n>`: each ordering of a pre-endgame's unseen tiles, in the order they are drawn |
+| `result tiles` | `info tiles tile <t> present <n> count <n>` for each tile: in how many of the opponent's sampled racks (at their reply) it was, and how many of it in all; then `info tiles racks <n>` |
+| `result outcomes <m>` | `info outcome move <m> bag <tiles> outcome <win\|draw\|loss> count <n>`: each ordering of a pre-endgame's unseen tiles, in the order they are drawn |
 | `result leave <tiles> ...` | `info infer leave <tiles> ...` for each leave, as the read's leave lines, whatever its rank; one the read left out says so (Macondo: `ruled-out`, `negligible` or `impossible`) |
-| `result leaves [contains <tiles>] [top <n>]` | The likeliest leaves holding those tiles, as the read's leave lines (`top` of them, the engine's choice by default), then `info infer leaves matched <n> prob <p>`: how many leaves hold them, and their probability in all |
+| `result leaves [contains <tiles>] [top <n>]` | The likeliest leaves holding those tiles, as the read's leave lines (`top` of them, the engine's choice by default), then `info infer matched <n> prob <p>`: how many leaves hold them, and their probability in all |
 | `result leavetiles` | `info infer leavetile <t> prob <p> expected <x>` for each tile the opponent may have kept: the probability they kept one at least, and how many they kept on average |
 | `result pegtiles <m>` | `info pegtile move <m> tile <t> win <n> draw <n> loss <n>`: a pre-endgame's orderings by the tiles the player on turn draws after `<m>` (an ordering counts once for each tile drawn) |
 
@@ -499,7 +500,7 @@ answers every `evalreq`, in any order, while a search runs.
 > position cgp 15/15/15/15/15/15/15/15/15/15/15/15/15/15/15 AEINRST/ 0/0 0
 > go sim depth 2 movetime 30000 stopcondition 99 also 8H.NASTIER
 < info string provenance engine=MAGPIE/0.x leaves=CSW21 winpct=winpct_english lexicon=CSW21
-< info time 1000 nodes 52000 nps 52000 iters 800 wp 61.2 eq 74.1 best 8D.RETAINS
+< info progress time 1000 nodes 52000 nps 52000 iters 800 wp 61.2 eq 74.1 best 8D.RETAINS
 < info sim move 8D.RETAINS score 76 leave - wp 61.2 wpse 0.9 eq 74.1 eqse 1.1 iters 400
 < info sim move 8H.NASTIER score 74 leave - wp 60.8 wpse 0.9 eq 73.6 eqse 1.2 iters 400
 < ...
@@ -655,6 +656,8 @@ own.
   remote evaluation (section 9), the `Model` option and `model=` in
   provenance.
 - More error codes.
+- `info` lines are strict key/value pairs: progress is `info progress`, and
+  flags and outcomes are keyed (`imputed 1`, `outcome win`).
 
 ## 17. Open questions
 
