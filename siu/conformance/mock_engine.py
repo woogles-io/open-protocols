@@ -92,6 +92,7 @@ class Engine:
             if self.stop_event.wait(0.05):
                 break
             ticks += 1
+            say(("info time" if self.broken else "info progress time") + f" {ticks * 50} nodes {ticks} nps 20")
             if mode == "sim":
                 say(f"info sim move 8D.ZA wp 55.0 wpse 1.0 eq 20.0 eqse 1.0 iters {ticks * 10}")
             elif mode == "infer":
