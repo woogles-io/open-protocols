@@ -167,6 +167,32 @@ def parse_info(line: str):
     return Info(tokens[1], values, moves)
 
 
+_KEY = re.compile(r"^[a-z][a-z0-9_-]*$")
+_LISTS = ("line", "counts")
+
+
+def info_shape_problem(line: str):
+    """Why an info line breaks section 7's shape (a kind, then key/value
+    pairs, then at most one list), or None. Free-text `info string` lines
+    are exempt; values are not checked."""
+    tokens = line.split()
+    if len(tokens) < 2 or tokens[0] != "info" or tokens[1] == "string":
+        return None
+    if not _KEY.match(tokens[1]):
+        return f"kind '{tokens[1]}' is not a word"
+    i = 2
+    while i < len(tokens):
+        key = tokens[i]
+        if key in _LISTS:
+            return None
+        if not _KEY.match(key):
+            return f"'{key}' where a key belongs"
+        if i + 1 == len(tokens):
+            return f"key '{key}' has no value"
+        i += 2
+    return None
+
+
 def protocol_version(lines: list):
     """The version in the handshake's 'id protocol siu <version>', or None."""
     for line in lines:

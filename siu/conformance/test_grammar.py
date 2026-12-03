@@ -75,6 +75,18 @@ class InfoLines(unittest.TestCase):
         self.assertEqual(info.line, ["1G.VIG", "4A.HOER", "|", "G7.B(OO)"])
         self.assertIsNone(grammar.parse_info("bestmove 8D.ZA"))
 
+    def test_info_shape(self):
+        for ok in ["info progress time 1000 nodes 5 nps 5 best 8D.ZA",
+                   "info endgame depth 4 move 1G.VIG spread 11 exact 0 line 1G.VIG | G7.B(OO)",
+                   "info heatmap move 8D.QI ply 1 total 10 counts 0 1 2",
+                   "info sim move 8D.ZA wp 55 ply1score 20.5",
+                   "info string anything at all"]:
+            self.assertIsNone(grammar.info_shape_problem(ok), ok)
+        for bad in ["info time 1000 nodes 5",
+                    "info outcome move 8D.QI bag AB win count 3",
+                    "info infer leave AEIRS prob 0.12 imputed"]:
+            self.assertIsNotNone(grammar.info_shape_problem(bad), bad)
+
     def test_parse_info_strict_pairs(self):
         info = grammar.parse_info("info progress time 1000 nodes 52000 nps 52000 iters 800 best 8D.RETAINS")
         self.assertEqual(info.kind, "progress")

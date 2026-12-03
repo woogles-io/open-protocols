@@ -255,6 +255,11 @@ class Suite:
                 problems.append("no provenance line")
             elif results and provenance[0] > results[0]:
                 problems.append("provenance came after the first result")
+            for l in lines:
+                problem = grammar.info_shape_problem(l)
+                if problem:
+                    problems.append(f"{problem}: '{l}'")
+                    break
             if mode in ("sim", "infer") and "stream" in self.capabilities and not results:
                 problems.append(f"declared stream but sent no 'info {mode}' lines")
             self.results.add(name, "FAIL" if problems else "PASS",
