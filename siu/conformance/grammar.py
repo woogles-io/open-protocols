@@ -11,12 +11,13 @@ STANDARD_TILE_COUNT = 100  # English distribution; enough for the bundled positi
 
 _TILE = r"(?:[A-Za-z]|\[[A-Za-z]+\])"
 _RACK_TILE = r"(?:[A-Za-z?]|\[[A-Za-z]+\])"
-_TILES = rf"{_TILE}+"
+_THROUGH = rf"\({_TILE}+\)"
+_TILES = rf"(?:{_TILE}|{_THROUGH})+"
 _RACK = rf"{_RACK_TILE}+"
 _COORD = r"(?:\d+[A-Za-z]+|[A-Za-z]+\d+)"
 
 _TILE_PLAY = re.compile(rf"^(?P<coord>{_COORD})\.(?P<tiles>{_TILES})(?:\.{_RACK}(?:\.\d+(?:\.\d+)?)?)?$")
-_EXCHANGE = re.compile(rf"^ex\.(?:\d+|{_TILES}(?:\.{_RACK})?)$")
+_EXCHANGE = re.compile(rf"^ex\.(?:\d+|{_RACK}(?:\.{_RACK})?)$")  # rack tiles: a blank thrown in is ?
 _PHONY = re.compile(rf"^phony\.(?P<coord>{_COORD})\.(?P<tiles>{_TILES})$")
 
 
@@ -38,14 +39,21 @@ def coord_on_board(coord: str, size: int = BOARD_SIZE) -> bool:
     return 1 <= row <= size and 0 <= col < size
 
 
+def places_a_tile(tiles: str) -> bool:
+    """True when a move's tiles hold at least one outside the parentheses
+    that mark tiles already on the board."""
+    return re.sub(_THROUGH, "", tiles) != ""
+
+
 def is_valid_move(move: str) -> bool:
-    """Syntax check for an SIU move token (spec section 2). Not a legality check."""
+    """Syntax check for an SIU move token as an engine writes it (spec
+    section 2): through tiles in parentheses. Not a legality check."""
     if move == "pass" or _EXCHANGE.match(move):
         return True
     for pattern in (_TILE_PLAY, _PHONY):
         match = pattern.match(move)
         if match:
-            return coord_on_board(match.group("coord"))
+            return coord_on_board(match.group("coord")) and places_a_tile(match.group("tiles"))
     return False
 
 
@@ -68,8 +76,30 @@ def _row_tokens(row: str) -> list:
     return re.findall(r"\d+|\[[^\]]+\]|.", row)
 
 
+def parse_operations(text: str) -> dict:
+    """CGP's operations, in the dash form (`-lex CSW24 -lm 8G.S(CAT)TER 10`)
+    or the deprecated semicolon form (`lex CSW24; lm 8G.S(CAT)TER 10;`)."""
+    text = text.strip()
+    opcodes = {}
+    if text.startswith("-"):
+        name = None
+        for tok in text.split():
+            if re.fullmatch(r"-[A-Za-z]\S*", tok):
+                name = tok[1:]
+                opcodes[name] = ""
+            elif name is not None:
+                opcodes[name] = (opcodes[name] + " " + tok).strip()
+        return opcodes
+    for op in text.split(";"):
+        op = op.strip()
+        if op:
+            name, _, value = op.partition(" ")
+            opcodes[name] = value.strip()
+    return opcodes
+
+
 def parse_cgp(text: str, size: int = BOARD_SIZE) -> Cgp:
-    """Parse the four required CGP fields plus opcodes. Raises ValueError."""
+    """Parse the four required CGP fields plus operations. Raises ValueError."""
     fields = text.split(" ", 4)
     if len(fields) < 4:
         raise ValueError("CGP needs at least 4 space-separated fields")
@@ -84,13 +114,7 @@ def parse_cgp(text: str, size: int = BOARD_SIZE) -> Cgp:
     scores = fields[2].split("/")
     if len(racks) != len(scores):
         raise ValueError("racks and scores have different player counts")
-    opcodes = {}
-    if len(fields) == 5:
-        for op in fields[4].split(";"):
-            op = op.strip()
-            if op:
-                name, _, value = op.partition(" ")
-                opcodes[name] = value.strip()
+    opcodes = parse_operations(fields[4]) if len(fields) == 5 else {}
     return Cgp(rows, racks, [int(s) for s in scores], int(fields[3]), opcodes)
 
 
@@ -115,6 +139,67 @@ def info_kind(line: str):
     if len(tokens) < 2 or tokens[0] != "info":
         return None
     return tokens[1]
+
+
+@dataclass
+class Info:
+    kind: str
+    values: dict
+    line: list
+
+
+def parse_info(line: str):
+    """Split 'info <kind> <key> <value> ... [line|counts <x> ...]' (spec
+    section 7). The list, if any, is returned as `line`. A key without a
+    value (the line ends) maps to ''. Returns None if the line is not an
+    info line."""
+    tokens = line.split()
+    if len(tokens) < 2 or tokens[0] != "info":
+        return None
+    values, moves = {}, []
+    i = 2
+    while i < len(tokens):
+        if tokens[i] in ("line", "counts"):
+            moves = tokens[i + 1:]
+            break
+        values[tokens[i]] = tokens[i + 1] if i + 1 < len(tokens) else ""
+        i += 2
+    return Info(tokens[1], values, moves)
+
+
+_KEY = re.compile(r"^[a-z][a-z0-9_-]*$")
+_LISTS = ("line", "counts")
+
+
+def info_shape_problem(line: str):
+    """Why an info line breaks section 7's shape (a kind, then key/value
+    pairs, then at most one list), or None. Free-text `info string` lines
+    are exempt; values are not checked."""
+    tokens = line.split()
+    if len(tokens) < 2 or tokens[0] != "info" or tokens[1] == "string":
+        return None
+    if not _KEY.match(tokens[1]):
+        return f"kind '{tokens[1]}' is not a word"
+    i = 2
+    while i < len(tokens):
+        key = tokens[i]
+        if key in _LISTS:
+            return None
+        if not _KEY.match(key):
+            return f"'{key}' where a key belongs"
+        if i + 1 == len(tokens):
+            return f"key '{key}' has no value"
+        i += 2
+    return None
+
+
+def protocol_version(lines: list):
+    """The version in the handshake's 'id protocol siu <version>', or None."""
+    for line in lines:
+        tokens = line.split()
+        if tokens[:3] == ["id", "protocol", "siu"] and len(tokens) == 4:
+            return tokens[3]
+    return None
 
 
 def is_provenance(line: str) -> bool:

@@ -137,6 +137,9 @@ class Suite:
             has_author = any(l.startswith("id author ") for l in ids)
             self.results.add("handshake: id name and author", "PASS" if has_name and has_author else "FAIL",
                              "" if has_name and has_author else "missing id name or id author")
+            version = grammar.protocol_version(lines)
+            self.results.add("handshake: id protocol", "PASS" if version else "FAIL",
+                             f"siu {version}" if version else "no 'id protocol siu <version>' line")
             caps = [l for l in lines if l.startswith("capability ")]
             if caps:
                 self.capabilities = set(caps[-1].split()[1:])
@@ -197,6 +200,27 @@ class Suite:
         finally:
             engine.close()
 
+    def check_bad_parameter(self) -> None:
+        name = "go with an unknown parameter is refused"
+        mode = next((m for m in ("gen", "sim", "endgame", "peg") if m in self.capabilities), None)
+        position = self.position_for(mode) if mode else None
+        if position is None:
+            self.results.add(name, "SKIP", "no declared mode with a test position")
+            return
+        engine = self.start()
+        try:
+            self.set_position(engine, position)
+            engine.send(f"go {mode} siuconformancebogus 3")
+            lines = engine.drain(1.0)
+            errored = any(grammar.is_error(l, "bad-go") for l in lines)
+            searched = any(l.startswith("bestmove") for l in lines)
+            if errored and not searched:
+                self.results.add(name, "PASS")
+            else:
+                self.results.add(name, "FAIL", "searched anyway" if searched else "no 'info string error bad-go'")
+        finally:
+            engine.close()
+
     def check_mode(self, mode: str) -> None:
         name = f"go {mode}"
         position = self.position_for(mode)
@@ -231,6 +255,11 @@ class Suite:
                 problems.append("no provenance line")
             elif results and provenance[0] > results[0]:
                 problems.append("provenance came after the first result")
+            for l in lines:
+                problem = grammar.info_shape_problem(l)
+                if problem:
+                    problems.append(f"{problem}: '{l}'")
+                    break
             if mode in ("sim", "infer") and "stream" in self.capabilities and not results:
                 problems.append(f"declared stream but sent no 'info {mode}' lines")
             self.results.add(name, "FAIL" if problems else "PASS",
@@ -238,16 +267,23 @@ class Suite:
         finally:
             engine.close()
 
+    def endless_search(self, name: str):
+        """A position for a search that runs until stop (a sim without
+        limits), or None after recording a skip."""
+        if "stop" not in self.capabilities or "sim" not in self.capabilities:
+            self.results.add(name, "SKIP", "engine does not declare stop and sim")
+            return None
+        return self.position_for("sim")
+
     def check_isready_while_searching(self) -> None:
         name = "isready answered during a search"
-        if "stop" not in self.capabilities:
-            self.results.add(name, "SKIP", "engine does not declare stop")
+        position = self.endless_search(name)
+        if position is None:
             return
-        position = self.position_for("sim") or self.position_for("auto")
         engine = self.start()
         try:
             self.set_position(engine, position)
-            engine.send("go infinite")
+            engine.send("go sim")
             time.sleep(0.3)
             engine.send("isready")
             lines, ok = engine.read_until(lambda line: line.strip() == "readyok", self.timeout)
@@ -261,19 +297,41 @@ class Suite:
         finally:
             engine.close()
 
-    def check_stop(self) -> None:
-        name = "stop ends an infinite search with one bestmove"
-        if "stop" not in self.capabilities:
-            self.results.add(name, "SKIP", "engine does not declare stop")
+    def check_busy(self) -> None:
+        name = "commands during a search get busy"
+        position = self.endless_search(name)
+        if position is None:
             return
-        position = self.position_for("sim") or self.position_for("auto")
         engine = self.start()
         try:
             self.set_position(engine, position)
-            engine.send("go infinite")
+            engine.send("go sim")
+            time.sleep(0.3)
+            engine.send(f"position cgp {position['cgp']}")
+            lines = engine.drain(1.0)
+            busy = any(grammar.is_error(l, "busy") for l in lines)
+            ended = any(l.startswith("bestmove") for l in lines)
+            engine.send("stop")
+            engine.read_until(lambda line: line.startswith("bestmove"), self.timeout)
+            if busy and not ended:
+                self.results.add(name, "PASS")
+            else:
+                self.results.add(name, "FAIL", "the command ended the search" if ended else "no 'info string error busy'")
+        finally:
+            engine.close()
+
+    def check_stop(self) -> None:
+        name = "stop ends a sim without limits with one bestmove"
+        position = self.endless_search(name)
+        if position is None:
+            return
+        engine = self.start()
+        try:
+            self.set_position(engine, position)
+            engine.send("go sim")
             early = engine.drain(0.5)
             if any(l.startswith("bestmove") for l in early):
-                self.results.add(name, "FAIL", "infinite search ended without stop")
+                self.results.add(name, "FAIL", "a sim without limits ended without stop")
                 return
             sent = time.monotonic()
             engine.send("stop")
@@ -307,9 +365,11 @@ class Suite:
         self.check_unknown_command()
         self.check_stop_when_idle()
         self.check_go_without_position()
+        self.check_bad_parameter()
         for mode in ("gen", "sim", "infer", "endgame", "peg", "auto"):
             self.check_mode(mode)
         self.check_isready_while_searching()
+        self.check_busy()
         self.check_stop()
         self.check_quit()
         rows = self.results.rows
