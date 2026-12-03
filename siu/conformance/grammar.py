@@ -149,16 +149,17 @@ class Info:
 
 
 def parse_info(line: str):
-    """Split 'info <kind> <key> <value> ... [line <m> ...]' (spec section 7).
-    A key without a value (the line ends) maps to ''. Returns None if the
-    line is not an info line."""
+    """Split 'info <kind> <key> <value> ... [line|counts <x> ...]' (spec
+    section 7). The list, if any, is returned as `line`. A key without a
+    value (the line ends) maps to ''. Returns None if the line is not an
+    info line."""
     tokens = line.split()
     if len(tokens) < 2 or tokens[0] != "info":
         return None
     values, moves = {}, []
     i = 2
     while i < len(tokens):
-        if tokens[i] == "line":
+        if tokens[i] in ("line", "counts"):
             moves = tokens[i + 1:]
             break
         values[tokens[i]] = tokens[i + 1] if i + 1 < len(tokens) else ""

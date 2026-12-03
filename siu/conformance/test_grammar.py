@@ -75,6 +75,18 @@ class InfoLines(unittest.TestCase):
         self.assertEqual(info.line, ["1G.VIG", "4A.HOER", "|", "G7.B(OO)"])
         self.assertIsNone(grammar.parse_info("bestmove 8D.ZA"))
 
+    def test_parse_info_strict_pairs(self):
+        info = grammar.parse_info("info progress time 1000 nodes 52000 nps 52000 iters 800 best 8D.RETAINS")
+        self.assertEqual(info.kind, "progress")
+        self.assertEqual(info.values["time"], "1000")
+        self.assertEqual(info.values["best"], "8D.RETAINS")
+        info = grammar.parse_info("info outcome move 8D.QI bag AB outcome win count 3")
+        self.assertEqual(info.values["outcome"], "win")
+        self.assertEqual(info.values["count"], "3")
+        info = grammar.parse_info("info heatmap move 8D.QI ply 1 total 10 counts 0 1 2")
+        self.assertEqual(info.values["total"], "10")
+        self.assertEqual(info.line, ["0", "1", "2"])
+
     def test_protocol_version(self):
         self.assertEqual(grammar.protocol_version(["id name x 1", "id protocol siu 0.3"]), "0.3")
         self.assertIsNone(grammar.protocol_version(["id name x 1"]))
