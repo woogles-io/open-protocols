@@ -396,21 +396,25 @@ info peg move <m> cut 1
   search stopped valuing the move once it could not be best.
 - Per-tile and per-ordering results come from `result` queries (section 8).
 
-An engine that explains a result says how one ordering plays out:
+An engine that explains a result says how one ordering plays out, as a
+`peg-eventuality` told in steps, one line each:
 
 ```
 go peg only <m> eventuality <tiles>
-info peg eventuality play move <m> outcome <win|draw|loss> rack <tiles> opprack <tiles> bag <tiles>
-info peg eventuality drawn rack <tiles> bag <tiles>
-info peg eventuality reply move <m> tried <n> opprack <tiles> bag <tiles>
-info peg eventuality nested depth <k> rack <tiles> opprack <tiles> bag <tiles> unseen <tiles> best <m> verdict <outcome>
-info peg eventuality nested depth <k> bag <tiles> count <n> outcome <outcome> [actual 1]
+info peg-eventuality step play move <m> outcome <win|draw|loss> rack <tiles> opprack <tiles> bag <tiles>
+info peg-eventuality step drawn rack <tiles> bag <tiles>
+info peg-eventuality step reply move <m> tried <n> opprack <tiles> bag <tiles>
+info peg-eventuality step nested depth <k> rack <tiles> opprack <tiles> bag <tiles> unseen <tiles> best <m> verdict <outcome>
+info peg-eventuality step nested depth <k> bag <tiles> count <n> outcome <outcome> [actual 1]
+info peg-eventuality step nested depth <k> reply <m>
 ```
 
-The draws in `<tiles>` order; the opponent's reply that decides the result
-and how many replies were tried to find it; then, at each later turn with
-tiles in the bag, the move chosen across the orderings the player can't tell
-apart and each ordering's verdict.
+The draws in `<tiles>` order. `play` is the move and how this ordering
+ends for it; `drawn`, what the player then draws; `reply`, the opponent's
+reply that decides the result and how many replies were tried to find it.
+Then `nested`, at each later turn with tiles in the bag: the move chosen
+across the orderings the player can't tell apart, each ordering's verdict,
+and the opponent's reply to it.
 
 ### bestmove
 
@@ -665,7 +669,8 @@ own.
 - More error codes.
 - `info` lines are strict key/value pairs: progress is `info progress`, and
   flags and outcomes are keyed (`imputed 1`, `outcome win`, `excluded
-  ruled-out`).
+  ruled-out`). A pre-endgame's eventuality is its own kind,
+  `peg-eventuality`, told in steps (`step play`, `step reply`, ...).
 - Moves are read in one notation, the one engines write: no unmarked or
   dotted through tiles, no `exch.`.
 - The `results` capability is a handshake line listing the result kinds an
