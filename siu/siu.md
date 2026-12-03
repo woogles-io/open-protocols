@@ -116,9 +116,9 @@ rack.<tiles>                                         not a move: the on-turn rac
   already on the board are written as the letters they are, in parentheses
   (consecutive ones may share a pair), so the move says which tiles it
   places without the board: `8G.S(CAT)TER`, `H1.(Q)I`.
-- Engines also accept through tiles unmarked (`8G.SCATTER`: a letter on a
-  square that already holds it is played through) and written as `.`
-  (`8G.S...TER`), and the exchange prefix `exch.`.
+- There is no other form: through tiles unmarked (`8G.SCATTER`) or written
+  as `.` (`8G.S...TER`), and other exchange prefixes (`exch.`), are
+  `bad-move`.
 - Blanks are lowercase in a tile play; a blank exchanged is `?`, as on a
   rack (`ex.?EI`). Multi-character tiles are bracketed: `[CH]`.
 - Examples: `8D.DJINN.DIJNNR?`, `J1.sCRIEVE`, `8G.S(CAT)TER`, `ex.ABC.ABCDEFG`,
@@ -140,6 +140,7 @@ draft GCG successor in
 < id author <names>
 < id protocol siu 0.3
 < capability <cap> [<cap> ...]
+< results <kind> [<kind> ...]
 < option name <Name> type <check|spin|combo|button|string> [default <v>] [min <n>] [max <n>] [var <v> ...]
 < ...
 < siuok
@@ -158,11 +159,15 @@ behaviour:
 | `stop` | Honours `stop` mid-search |
 | `seed` | `go ... seed <n>` makes searches reproducible (section 6) |
 | `top` | Reports the best several moves (or leaves) where a mode has a best one (section 6) |
-| `results` | Answers `result` queries after a search (section 8) |
 | `remoteeval` | May ask the front end to evaluate a neural network (section 9) |
 
 An engine without `stream` and `stop`, such as a batch shim, sends only the
 final result.
+
+The `results` line lists the `result` queries the engine answers after a
+search (section 8), by kind: `heatmap`, `scores`, and so on. An engine that
+answers none leaves the line out. A query of a kind not listed is refused
+with `unsupported-result`.
 
 ## 4. Options
 
@@ -420,7 +425,8 @@ info string error <code> [<detail>]
 ```
 
 Codes: `unknown-command`, `bad-position`, `bad-move`, `bad-go`,
-`bad-option`, `unsupported-mode`, `no-position`, `busy`, `no-result`,
+`bad-option`, `unsupported-mode`, `unsupported-result`, `no-position`,
+`busy`, `no-result`,
 `bad-tiles`, `cannot-infer`, `data-not-found`. Engines may add their own.
 
 ## 8. Results after a search
@@ -449,7 +455,7 @@ way SIU reads moves; answers write it as the engine does.
 | `result followups <m> <ply>` | `info followup move <m> ply <k> reply <m> count <n> score <n> bingo <0\|1>` for each move made at ply k, most frequent first (`score` and `bingo` as it was the first time), then `info followups move <m> ply <k> total <n> other <n>` |
 | `result tiles` | `info tiles tile <t> present <n> count <n>` for each tile: in how many of the opponent's sampled racks (at their reply) it was, and how many of it in all; then `info tiles racks <n>` |
 | `result outcomes <m>` | `info outcome move <m> bag <tiles> outcome <win\|draw\|loss> count <n>`: each ordering of a pre-endgame's unseen tiles, in the order they are drawn |
-| `result leave <tiles> ...` | `info infer leave <tiles> ...` for each leave, as the read's leave lines, whatever its rank; one the read left out says so (Macondo: `ruled-out`, `negligible` or `impossible`) |
+| `result leave <tiles> ...` | `info infer leave <tiles> ...` for each leave, as the read's leave lines, whatever its rank; one the read left out says why with `excluded <why>` (Macondo: `excluded ruled-out`, `negligible` or `impossible`) |
 | `result leaves [contains <tiles>] [top <n>]` | The likeliest leaves holding those tiles, as the read's leave lines (`top` of them, the engine's choice by default), then `info infer matched <n> prob <p>`: how many leaves hold them, and their probability in all |
 | `result leavetiles` | `info infer leavetile <t> prob <p> expected <x>` for each tile the opponent may have kept: the probability they kept one at least, and how many they kept on average |
 | `result pegtiles <m>` | `info pegtile move <m> tile <t> win <n> draw <n> loss <n>`: a pre-endgame's orderings by the tiles the player on turn draws after `<m>` (an ordering counts once for each tile drawn) |
@@ -490,7 +496,8 @@ answers every `evalreq`, in any order, while a search runs.
 < id name MAGPIE 0.x
 < id author MAGPIE authors
 < id protocol siu 0.3
-< capability gen sim infer endgame peg auto stream stop results
+< capability gen sim infer endgame peg auto stream stop
+< results heatmap scores lanes followups tiles outcomes leave leaves leavetiles pegtiles
 < option name Lexicon type string default CSW24
 < option name Threads type spin default 8 min 1 max 256
 < siuok
@@ -627,12 +634,12 @@ own.
 ## 16. Changes from draft 0.2
 
 - Through tiles are written in parentheses, as CGP's `lm` has required
-  since draft 0.2 was written; unmarked and `.` are accepted.
+  since draft 0.2 was written.
 - The opponent's rack field is the tiles known to be on it, used in every
   mode (CGP's recommendation, now a rule).
 - Inference may read the last move from the CGP's `-lm` instead of `moves`.
-- Handshake: `id protocol`, and the capabilities `seed`, `top`,
-  `results`, `remoteeval`.
+- Handshake: `id protocol`, the capabilities `seed`, `top` and
+  `remoteeval`, and the `results` line.
 - `infinite` is gone: a search given no limit runs until it is done or
   stopped.
 - `go`: `seed`, `candidates`, `top` (UCI's MultiPV, named for what it
@@ -657,7 +664,12 @@ own.
   provenance.
 - More error codes.
 - `info` lines are strict key/value pairs: progress is `info progress`, and
-  flags and outcomes are keyed (`imputed 1`, `outcome win`).
+  flags and outcomes are keyed (`imputed 1`, `outcome win`, `excluded
+  ruled-out`).
+- Moves are read in one notation, the one engines write: no unmarked or
+  dotted through tiles, no `exch.`.
+- The `results` capability is a handshake line listing the result kinds an
+  engine answers; others are `unsupported-result`.
 
 ## 17. Open questions
 
