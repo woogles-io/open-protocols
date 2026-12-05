@@ -24,7 +24,7 @@ A row with a D in the middle of it (the 8th position) would look like:
 
 `7D7`
 
-Note: for tiles that consist of multiple codepoints, such as CH in Spanish, these must be specified as `[CH]` (or `[ch]` lowercase), for example, ONLY IF there would be ambiguity. See the cgh folder for what constitutes ambiguity.
+Note: a tile written with more than one character, such as Spanish's CH, is written in square brackets, `[CH]` (`[ch]` in lowercase for a blank played as it), when it would otherwise be ambiguous. It is ambiguous when its characters could also be read as other tiles: Spanish has C and H tiles, so a bare `CH` would be the two tiles C and H, and the single tile must be written `[CH]`; the same goes for Spanish's `[LL]` and `[RR]`. A tile whose characters can't be read as other tiles needs no brackets: Catalan's L·L, NY and QU may be written `L·L`, `NY` and `QU`, since Catalan has no `·`, Y or Q tile. Brackets are always allowed (`[L·L]`), and writers may bracket every tile of more than one character.
 
 ### 2. Racks for all involved players, in the order that they will next play.
 
