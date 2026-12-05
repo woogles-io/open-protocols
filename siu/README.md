@@ -9,8 +9,8 @@ A text protocol between crossword-game front ends (Woogles, desktop GUIs,
 scripts, AI agents) and analysis engines (Macondo, MAGPIE, Quackle, Elise),
 in the spirit of chess's UCI: write the UI once, plug in any engine.
 
-SIU is a fresh start on [UCGI](../ucgi/ucgi.md) and uses this repo's other
-formats: [CGP](../cgp) for positions and [CGH](../cgh) for games.
+SIU is a fresh start on [UCGI](../ucgi/ucgi.md), and its positions are
+this repo's [CGP](../cgp).
 
 - [`siu.md`](siu.md) - the protocol (draft 0.3)
 - [`conformance/`](conformance) - a harness that checks any engine against

@@ -23,7 +23,6 @@ SIU is the engine-protocol member of a family of open formats:
 | Format | Answers | Chess analogue |
 | --- | --- | --- |
 | CGP | What is the position? | FEN |
-| CGH | What happened in the game? (GCG successor, draft) | PGN |
 | SIU | How does a front end talk to an engine? | UCI |
 
 ## 1. Transport
@@ -110,8 +109,8 @@ rack.<tiles>                                         not a move: the on-turn rac
   rows are numbered 1-15, columns lettered A-O (Excel-style `AA`, `AB`, ...
   past 26 columns). Row first = horizontal (`8D.DJINN`), column first =
   vertical (`H11.MAZEY`). Engines emit uppercase column letters, as CGP
-  does, and accept either case. The same convention is used by GCG and CGH;
-  the UCGI draft's prose, which lettered the rows, is superseded.
+  does, and accept either case. The same convention is used by GCG; the
+  UCGI draft's prose, which lettered the rows, is superseded.
 - **Tiles are CGP's `lm` notation:** the whole main word, in order. Tiles
   already on the board are written as the letters they are, in parentheses
   (consecutive ones may share a pair), so the move says which tiles it
@@ -125,12 +124,6 @@ rack.<tiles>                                         not a move: the on-turn rac
   `ex.4`, `pass`, `phony.H11.MAZEY`.
 - The tile-play, exchange and phony forms are CGP's `lm` notation; SIU adds
   only the optional rack and challenge fields from UCGI, and `rack.`.
-
-### Games: CGH
-
-Where a whole game is needed (see open question 3), it is a CGH document, the
-draft GCG successor in
-[`cgh/` in this repo](../cgh).
 
 ## 3. Handshake
 
@@ -616,7 +609,7 @@ own.
 | Area | UCGI draft | SIU |
 | --- | --- | --- |
 | Handshake | `ucgi` / `ucgiok` | `siu` / `siuok`, plus `id protocol` and `capability` |
-| Coordinates | Rows lettered, letter first = horizontal | CGP's: rows numbered, number first = horizontal (also GCG, CGH, MAGPIE) |
+| Coordinates | Rows lettered, letter first = horizontal | CGP's: rows numbered, number first = horizontal (also GCG, MAGPIE) |
 | Through tiles | The letters, unmarked | In parentheses, as CGP's `lm` (unmarked accepted) |
 | Challenged-off plays | Not covered | `phony.<coord>.<tiles>` (from CGP) |
 | Search kinds | One `go` | `go <mode>`: gen, sim, infer, endgame, peg, auto |
@@ -678,17 +671,13 @@ own.
 
 ## 17. Open questions
 
-1. *(Settled 2026-10-07: the name is SIU, and it lives here beside CGP and
-   CGH.)*
+1. *(Settled 2026-10-07: the name is SIU, and it lives here beside CGP.)*
 2. *(Settled 2026-10-07: coordinates are CGP's.)*
-3. **Whole-game analysis** (what the BestBot worker does): a `go` over a CGH
-   game, or left to the front end looping over positions? (Leaning: the
-   front end loops, with `siunewgame` between games.)
-4. **Analysis in CGH.** CGH events have a free-text comment but no field for
-   structured engine results; "save to annotation" needs one. CGH's
-   `ChallengeRule` enum also lacks `VOID`.
-5. **Native modes.** *(Macondo: its Zig engine speaks SIU.)* MAGPIE: a
+3. **Whole-game analysis** (what the BestBot worker does): a `go` over a
+   whole game, or left to the front end looping over positions? (Leaning:
+   the front end loops, with `siunewgame` between games.)
+4. **Native modes.** *(Macondo: its Zig engine speaks SIU.)* MAGPIE: a
    `-mode siu`, or an adapter over its shell?
-6. *(Settled in 0.3: `id protocol siu <version>`.)*
-7. **Remote evaluation's tensors**: whether SIU should fix an encoding
+5. *(Settled in 0.3: `id protocol siu <version>`.)*
+6. **Remote evaluation's tensors**: whether SIU should fix an encoding
    (little-endian f32, shape in the request) or leave it to model cards.
