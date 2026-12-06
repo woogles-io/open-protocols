@@ -305,7 +305,7 @@ One line per move, best first, `top` of them. An empty leave is `-`.
 ### sim
 
 ```
-info sim move <m> score <n> leave <tiles> wp <x> wpse <x> eq <x> eqse <x> iters <n> [endgames <n> endgamewp <pct>] [rollouttime <ms>] [pruned 1] [ply<k>score <x> ply<k>sd <x> ply<k>bingo <pct> [ply<k>iters <n>] ...]
+info sim move <m> score <n> leave <tiles> wp <x> wpse <x> eq <x> eqse <x> iters <n> [endgames <n> endgamewp <pct>] [rollouttime <ms>] [pruned 1] [ply<k>score <x> ply<k>sd <x> ply<k>bingo <pct> [ply<k>iters <n>] [ply<k>searched <n>] ...]
 info sim status <reason> iters <n> [rollouts <n>] [time <ms>] [threads <n>]
 ```
 
@@ -331,7 +331,17 @@ info sim status <reason> iters <n> [rollouts <n>] [time <ms>] [threads <n>]
 - Per ply k of the rollouts (1 = the opponent's reply): the mean score made,
   its standard deviation, the % of bingos, and optionally `ply<k>iters`, how
   many rollouts reached that ply (fewer than `iters` when rollouts end
-  early, at the game's end or at an endgame search).
+  early: at the game's end, or at an endgame search whose line isn't
+  counted, below).
+- `ply<k>searched`: of the rollouts that reached ply k, how many got there
+  along the line of an endgame search rather than by playing on. An engine
+  that scores a rollout by searching its endgame may count the moves of
+  the line that search found as the rollout's next plies, so that the
+  play's per-ply figures go on past the empty bag; the line is what the
+  search found, which a search that only looks for the result need not
+  make the best line. Optional: an engine that counts no such plies leaves
+  it out, and its rollouts that reach an endgame search reach no further
+  ply.
 - The final set is preceded by a status line giving why the sim stopped:
   `threshold` (`stopcondition` met), `iterations`, `movetime`, `stop`, or a
   reason of the engine's own (a rollout budget, say), and the iterations
