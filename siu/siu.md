@@ -305,8 +305,8 @@ One line per move, best first, `top` of them. An empty leave is `-`.
 ### sim
 
 ```
-info sim move <m> score <n> leave <tiles> wp <x> wpse <x> eq <x> eqse <x> iters <n> [pruned 1] [ply<k>score <x> ply<k>sd <x> ply<k>bingo <pct> ...]
-info sim status <reason> iters <n>
+info sim move <m> score <n> leave <tiles> wp <x> wpse <x> eq <x> eqse <x> iters <n> [endgames <n> endgamewp <pct>] [rollouttime <ms>] [pruned 1] [ply<k>score <x> ply<k>sd <x> ply<k>bingo <pct> [ply<k>iters <n>] ...]
+info sim status <reason> iters <n> [rollouts <n>] [time <ms>] [threads <n>]
 ```
 
 - A set of `info sim move` lines, the best `top` candidates (default all)
@@ -322,12 +322,23 @@ info sim status <reason> iters <n>
 - `pruned 1`: a stopping rule that drops plays (Macondo's classic rule,
   say) stopped simming this candidate. Best-arm identification drops none;
   it gives the others fewer rollouts.
+- `endgames`: how many of the candidate's rollouts reached an empty bag and
+  were then scored by an endgame search rather than played on, and
+  `endgamewp` their win %. Optional: an engine that searches no endgames
+  leaves them out.
+- `rollouttime`: the time the candidate's rollouts took, in milliseconds,
+  added up over the engine's threads. Optional.
 - Per ply k of the rollouts (1 = the opponent's reply): the mean score made,
-  its standard deviation, and the % of bingos.
+  its standard deviation, the % of bingos, and optionally `ply<k>iters`, how
+  many rollouts reached that ply (fewer than `iters` when rollouts end
+  early, at the game's end or at an endgame search).
 - The final set is preceded by a status line giving why the sim stopped:
   `threshold` (`stopcondition` met), `iterations`, `movetime`, `stop`, or a
   reason of the engine's own (a rollout budget, say), and the iterations
-  run.
+  run. Optionally, `rollouts`, every rollout of every candidate (`iters`
+  may count something else, such as an engine's samples of several
+  rollouts), `time` the milliseconds since `go`, and `threads` how many
+  the sim ran on.
 
 ### infer
 
